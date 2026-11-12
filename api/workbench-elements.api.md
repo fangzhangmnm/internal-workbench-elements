@@ -40,6 +40,9 @@ export function createSelectField(opts: SelectFieldOpts & {
     className?: string;
 }): SelectField;
 
+// @public (undocumented)
+export function createTabStrip<Id extends string>(opts: TabStripOpts<Id>): TabStrip<Id>;
+
 // @public
 export function currentPopupMenu(): PopupMenuHandle | null;
 
@@ -216,12 +219,51 @@ export interface NoticeOpts {
 export function openAdoptedPopup(el: HTMLElement, opts: AdoptedPopupOpts): PopupMenuHandle;
 
 // @public (undocumented)
+export function openPanelShell<Tab extends string>(opts: PanelShellOpts<Tab>): PanelShell<Tab>;
+
+// @public (undocumented)
 export function openPopupMenu<Id extends string>(opts: PopupMenuOpts<Id>): PopupMenuHandle;
+
+// @public (undocumented)
+export interface PanelButton {
+    // (undocumented)
+    danger?: boolean;
+    // (undocumented)
+    id: string;
+    label: string;
+    // (undocumented)
+    primary?: boolean;
+}
 
 // @public
 export interface PanelPos {
     left: number;
     top: number;
+}
+
+// @public (undocumented)
+export interface PanelShell<Tab extends string = string> {
+    close(): void;
+    readonly content: HTMLElement;
+    readonly el: HTMLElement;
+    // (undocumented)
+    readonly isOpen: boolean;
+    readonly scroller: HTMLElement;
+    setContent(next: HTMLElement): void;
+    readonly tabs: TabStrip<Tab> | null;
+}
+
+// @public (undocumented)
+export interface PanelShellOpts<Tab extends string = string> {
+    buttons: readonly PanelButton[];
+    closeId?: string;
+    content: HTMLElement;
+    mount?: HTMLElement;
+    onButton?(id: string): void;
+    onClose(): void;
+    tabs?: TabStripOpts<Tab>;
+    title: string;
+    width?: "narrow" | "wide";
 }
 
 // @public
@@ -313,6 +355,13 @@ export function relayoutNotices(): void;
 export function restoreFloatingAfterTransient(): void;
 
 // @public (undocumented)
+export interface RowNote {
+    html: string;
+    label: string;
+    mark: string;
+}
+
+// @public (undocumented)
 export function safeAreaTop(): number;
 
 // @public (undocumented)
@@ -363,11 +412,49 @@ export interface SelectItem {
 // @public
 export function selectMenuItems(items: readonly SelectItem[], cur: string): PopupMenuItem[];
 
+// @public
+export function settingRowHtml(o: SettingRowOpts): string;
+
+// @public (undocumented)
+export interface SettingRowOpts {
+    attrs?: string;
+    below?: string;
+    control?: string;
+    label: string;
+    notes?: readonly RowNote[];
+}
+
 // @public (undocumented)
 export function showNotice(opts: NoticeOpts): NoticeHandle;
 
 // @public
 export function suppressFloatingForTransient(mode: string): void;
+
+// @public (undocumented)
+export interface TabSpec<Id extends string = string> {
+    icon?: IconName;
+    // (undocumented)
+    id: Id;
+    label: string;
+    title?: string;
+}
+
+// @public (undocumented)
+export interface TabStrip<Id extends string = string> {
+    dispose(): void;
+    readonly el: HTMLElement;
+    set(id: Id): void;
+    update(tabs: readonly TabSpec<Id>[], current?: Id): void;
+}
+
+// @public (undocumented)
+export interface TabStripOpts<Id extends string = string> {
+    // (undocumented)
+    current: Id;
+    onPick(id: Id): void;
+    // (undocumented)
+    tabs: readonly TabSpec<Id>[];
+}
 
 // @public (undocumented)
 export function toggleAdoptedPopup(el: HTMLElement, opts: AdoptedPopupOpts): PopupMenuHandle | null;
@@ -377,6 +464,9 @@ export function togglePopupMenu<Id extends string>(opts: PopupMenuOpts<Id>): Pop
 
 // @public (undocumented)
 export function topToolbarBottom(): number;
+
+// @public
+export function wireSettingRows(root: HTMLElement): () => void;
 
 // (No @packageDocumentation comment for this package)
 

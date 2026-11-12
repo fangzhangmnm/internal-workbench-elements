@@ -5,4 +5,5 @@ import "./icon.test.mjs";
 import "./popup-menu.test.mjs";
 import "./float-window.test.mjs";
 import "./select-field.test.mjs";
+import "./elements-0.4.test.mjs";   // 0.4.0 页签条 / 面板外壳 / 一项一行
 run();

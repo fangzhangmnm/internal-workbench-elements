@@ -62,3 +62,23 @@ f.dispose();
 - 钮面：当前项的图标（有才画）+ 文字 + 右下角小三角；当前值写在 `el.dataset.value`。定宽档的宽 = 这一个下拉自己量的「最宽的缩写 + 自己的内边距」，量不到就用 CSS 的 `--select-fixed-w`（默认 72px）。
 - 样式在 `workbench-elements.css` 的 `.select-field*`，只管排版；按钮的皮（底色 / 边框 / 圆角 / 字号）用宿主自己的类。
 - 纯函数 `selectMenuItems(items, cur)` = 项 → 弹层的项（测试用、宿主也可以拿去自己开弹层）。
+
+## 页签条 `tab-strip`、面板外壳 `panel-shell`、一项一行 `setting-row`（0.4.0 起）
+
+> 2026-11-12 Claude Opus 5.5（MoonSinger小弟）。MoonSinger 施工单 13-0 / 13-3（user 批的那一次小号）；写歌软件的设置、页面设置、「这首歌」三处共用。
+> WeebPaint、CatsUp 改用这几件不在这一刀里，等它们自己的会话碰到再换。
+
+- **页签条** `createTabStrip({ tabs, current, onPick })`：一排平分的格子，图标在上、小字在下，没有边框，选中的一块底色；永远一排（字放不下省略号，全名在 `title` / 读屏名里）；一格点击高度 ≥ 44 px；左右键 / Home / End 挪。只认「哪几页、图标和字、现在哪页、点了告诉宿主」——换页、记住停在哪页归宿主。`set` / `update` 不回调。
+- **面板外壳** `openPanelShell({ title, tabs?, content, buttons, closeId?, onButton?, onClose, width?, mount? })`：遮罩 + 卡片（标题 / 页签条 / 能滚的一层 / 底下一排钮）。库里不带默认文字。滚动层 `scroller` 归壳，`setContent` 只换宿主那一块。关的两条路：人关（`closeId` 钮 / 点遮罩 / Esc）= 先拆掉再回 `onClose` 一次；宿主 `close()` = 拆掉不回调；都能重复调；关了焦点回到打开前那个元素。层级 = 宿主的 `--z-modal`；壳里的下拉宿主传 `band: "modal"`。
+- **一项一行** `settingRowHtml({ label, control?, notes?, below?, attrs? })` + `wireSettingRows(root)`：名字后面几个小标记（`RowNote`，如「?」这是什么、「©」版权和使用规则；是字不是图标），点一个 = 这一行下面展开那一段，同一行一次只开一段。转义：`label` / `control` / `below` / `RowNote.html` = HTML，宿主转义；`RowNote.mark` / `RowNote.label` = 纯文字，库转义。
+
+**面板外壳和库里已有几件怎么配合**（壳自己做什么、留给宿主什么）：
+
+| 那一件 | 壳开 / 关的时候 | 谁做 |
+|---|---|---|
+| 下拉 / 弹出菜单（select-field / popup-menu） | 壳里开着的下拉先收 Esc（它在 document 捕获阶段 preventDefault）→ 壳看到 `defaultPrevented` 不关；再按一下才关壳 | 壳（库里两件自己对好；测试 `elements-0.4.test.mjs`） |
+| 下拉的层级 | 壳在 `--z-modal`，里面的下拉要 `band: "modal"` 才盖得住壳 | 宿主（建下拉时传） |
+| 开壳之前已经开着的菜单 | 壳不关别人的弹层 | 宿主 |
+| 提示条（notice） | 壳不碰；要不要重排归宿主 | 宿主 |
+| 浮窗（float-window） | 壳不藏；要临时藏（`suppressFloatingForTransient`）归宿主 | 宿主 |
+| 键盘 | 壳只在自己的根上听（不挂 document / window） | 壳 |

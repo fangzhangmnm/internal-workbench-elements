@@ -32,6 +32,8 @@ export declare function createSelectField(opts: SelectFieldOpts & {
     className?: string;
 }): SelectField;
 
+export declare function createTabStrip<Id extends string>(opts: TabStripOpts<Id>): TabStrip<Id>;
+
 /** 最上层的 popup（没有 = null）。 */
 export declare function currentPopupMenu(): PopupMenuHandle | null;
 
@@ -223,7 +225,17 @@ export declare interface NoticeOpts {
 /** 收养静态节点：显示 + 锚定 + 栈 + 外点关/Escape；关 = 加 hidden（节点留在 DOM，内容仍是 index.html 的）。 */
 export declare function openAdoptedPopup(el: HTMLElement, opts: AdoptedPopupOpts): PopupMenuHandle;
 
+export declare function openPanelShell<Tab extends string>(opts: PanelShellOpts<Tab>): PanelShell<Tab>;
+
 export declare function openPopupMenu<Id extends string>(opts: PopupMenuOpts<Id>): PopupMenuHandle;
+
+export declare interface PanelButton {
+    id: string;
+    /** 钮上的字（纯文字；库不带默认的「好」「关」）。 */
+    label: string;
+    primary?: boolean;
+    danger?: boolean;
+}
 
 /** 浮窗左上角在视口里的位置（CSS px）。 */
 export declare interface PanelPos {
@@ -231,6 +243,43 @@ export declare interface PanelPos {
     left: number;
     /** 离视口上边。 */
     top: number;
+}
+
+export declare interface PanelShell<Tab extends string = string> {
+    /** 整层（遮罩 + 卡片）：`<div class="wbe-panel">`。 */
+    readonly el: HTMLElement;
+    /** 壳的滚动层（`.wbe-panel-scroll`）：一直是这一个节点，换内容不换它。 */
+    readonly scroller: HTMLElement;
+    /** 宿主交进来的那一块（现在的）。 */
+    readonly content: HTMLElement;
+    /** 页签条（opts.tabs 给了才有）。 */
+    readonly tabs: TabStrip<Tab> | null;
+    readonly isOpen: boolean;
+    /** 换掉宿主那一块（滚动层不换，滚到哪儿留着——浏览器按新内容的高度收一下）。 */
+    setContent(next: HTMLElement): void;
+    /** 宿主关：拆掉、不回 onClose；能重复调。 */
+    close(): void;
+}
+
+export declare interface PanelShellOpts<Tab extends string = string> {
+    /** 标题（纯文字）。也是对话框的读屏名。 */
+    title: string;
+    /** 有 = 标题下面一条页签条（第七件）；换页时宿主自己换 content，壳不管。 */
+    tabs?: TabStripOpts<Tab>;
+    /** 宿主交进来的内容（放进壳的滚动层里）。 */
+    content: HTMLElement;
+    /** 底下一排钮（从左到右）。至少一颗；库不带默认的钮。 */
+    buttons: readonly PanelButton[];
+    /** 底下哪一颗 = 人关（点了 = 壳拆掉自己、回 onClose）；其余的点了回 onButton。不给 = 底下没有关的钮（遮罩 / Esc 照样能关）。 */
+    closeId?: string;
+    /** 点了底下 closeId 以外的钮。 */
+    onButton?(id: string): void;
+    /** 人关了（closeId 钮 / 点遮罩 / Esc）：壳已经拆掉了，回这一次。宿主在这里销掉自己的盖层登记等。 */
+    onClose(): void;
+    /** 卡片多宽：narrow ≈ 360 px（问一句的那种），wide = 设置那种。默认 narrow。 */
+    width?: "narrow" | "wide";
+    /** 挂在哪个节点下；默认 document.body。 */
+    mount?: HTMLElement;
 }
 
 /** 现建 / 收养共用的锚定与关闭选项。 */
@@ -302,6 +351,15 @@ export declare function relayoutNotices(): void;
 /** 出那个模式：只把上一次 suppressFloatingForTransient 藏起来的窗放回来。 */
 export declare function restoreFloatingAfterTransient(): void;
 
+export declare interface RowNote {
+    /** 名字后面那个小标记上的字（纯文字，如 "?"、"©"；是字不是图标）。 */
+    mark: string;
+    /** 读屏 / 悬停的全名（纯文字，如「这是什么」「版权和使用规则」）。 */
+    label: string;
+    /** 点开后这一行下面展开的那一段（HTML，宿主转义）。 */
+    html: string;
+}
+
 export declare function safeAreaTop(): number;
 
 export declare type SelectFace = "label" | "short" | "icon";
@@ -340,10 +398,54 @@ export declare interface SelectItem {
 /** 一组项 + 当前值 → 弹层的项（换组插一行组标题；当前项打勾）。纯函数。 */
 export declare function selectMenuItems(items: readonly SelectItem[], cur: string): PopupMenuItem[];
 
+/** 一行的 HTML：`<div class="wbe-row">`（头 = 名字 + 小标记 + 控件；下面是各段说明（收着）和常驻的那一块）。 */
+export declare function settingRowHtml(o: SettingRowOpts): string;
+
+export declare interface SettingRowOpts {
+    /** 左边名字（HTML，宿主转义）。 */
+    label: string;
+    /** 右边控件（HTML：下拉、钮…）；不给 = 没有。 */
+    control?: string;
+    /** 名字后面的小标记，按给的顺序；一个都没有 = 不画。同一行一次只展开一段。 */
+    notes?: readonly RowNote[];
+    /** 这一行下面常驻的一块（HTML：列表、状态行…）。 */
+    below?: string;
+    /** 宿主自己的属性，原样拼进这一行的根（如 ` data-k="x"`，前面带空格）。 */
+    attrs?: string;
+}
+
 export declare function showNotice(opts: NoticeOpts): NoticeHandle;
 
 /** 宿主进一个「临时藏窗」的模式（画画仓的变形 / 裁切这类）：开着的、给了 spec.transient、keepDuring 里没有这个模式的窗先藏起来（不叫 onOpenChange）。连着调 = 先复原再按新模式藏。 */
 export declare function suppressFloatingForTransient(mode: string): void;
+
+export declare interface TabSpec<Id extends string = string> {
+    id: Id;
+    /** 一格里的短名字（纯文字，库用 textContent 写，不当 HTML）。放不下 = 省略号。 */
+    label: string;
+    /** 宿主 sprite 里的图标 id；不给 = 只有字。 */
+    icon?: IconName;
+    /** 全名（纯文字）：悬停提示 + 读屏名；不给 = label。 */
+    title?: string;
+}
+
+export declare interface TabStrip<Id extends string = string> {
+    /** `<div class="wbe-tabs" role="tablist">`：宿主放到哪里由宿主定（面板外壳会放在标题下面）。 */
+    readonly el: HTMLElement;
+    /** 宿主换了页（比如从别处跳进来）= 亮那一格；不回调 onPick。 */
+    set(id: Id): void;
+    /** 页变了（多一页 / 少一页 / 换了界面语言）：整排重画；current 不给 = 留在原来那一页（不在了 = 第一页）。不回调。 */
+    update(tabs: readonly TabSpec<Id>[], current?: Id): void;
+    /** 拆掉监听、从页面上拿掉。 */
+    dispose(): void;
+}
+
+export declare interface TabStripOpts<Id extends string = string> {
+    tabs: readonly TabSpec<Id>[];
+    current: Id;
+    /** 人点了一格（或用左右键挪到）= 告诉宿主；库先把那一格亮起来再回调。点已经亮着的那一格不回调。 */
+    onPick(id: Id): void;
+}
 
 export declare function toggleAdoptedPopup(el: HTMLElement, opts: AdoptedPopupOpts): PopupMenuHandle | null;
 
@@ -351,5 +453,8 @@ export declare function toggleAdoptedPopup(el: HTMLElement, opts: AdoptedPopupOp
 export declare function togglePopupMenu<Id extends string>(opts: PopupMenuOpts<Id>): PopupMenuHandle | null;
 
 export declare function topToolbarBottom(): number;
+
+/** 在根上挂一次：点某一行的小标记 = 这一行下面展开那一段（同一行别的段收起），再点收。回一个解绑。 */
+export declare function wireSettingRows(root: HTMLElement): () => void;
 
 export { }
