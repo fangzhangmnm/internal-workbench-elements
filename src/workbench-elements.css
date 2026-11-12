@@ -132,3 +132,15 @@
   left: 0; top: 0; width: 44px; height: 44px;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink, #333) 28%, transparent), 0 4px 14px rgba(0, 0, 0, .18);
 }
+
+/* ── 下拉标准件 select-field（0.3.0 起；WeebPaint styles.css 的那几条搬过来） ──
+   这里只管排版：图标 + 文字 + 右下角小三角（「有三角 = 有菜单」）；按钮的皮（底色 / 边框 / 圆角 / 字号）归宿主自己的类。
+   定宽档（face = "short"）的宽由 select-field 自己量了写进行内样式；这里的 --select-fixed-w 只是量不到时的兜底。 */
+.select-field { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; text-align: left; position: relative; }
+.select-field .select-field-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+button.select-field { padding-right: 12px; }   /* 文字给角标让 12px */
+.select-field .select-field-icon { display: inline-flex; flex: none; }
+.select-field .select-field-icon svg { width: 18px; height: 18px; }
+.select-field .select-field-caret { position: absolute; right: 1px; bottom: 1px; width: 8px; height: 8px; opacity: .55; pointer-events: none; }
+.select-field .select-field-caret > svg { display: block; width: 100%; height: 100%; }
+.select-field--fixed { width: var(--select-fixed-w, 72px); flex: none; box-sizing: border-box; }

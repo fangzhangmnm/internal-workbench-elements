@@ -26,6 +26,12 @@ export declare function configureFloatingWindows(c: FloatingWindowsConfig): void
 
 export declare function configureFloors(f: Partial<HostFloors>): void;
 
+/** 现建一个下拉按钮。 */
+export declare function createSelectField(opts: SelectFieldOpts & {
+    id?: string;
+    className?: string;
+}): SelectField;
+
 /** 最上层的 popup（没有 = null）。 */
 export declare function currentPopupMenu(): PopupMenuHandle | null;
 
@@ -181,6 +187,8 @@ export declare function isNoticeOpen(id: string): boolean;
 
 export declare function isPopupOpen(el: HTMLElement | null): boolean;
 
+export declare function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): SelectField;
+
 export declare interface NoticeAction {
     label: string;
     onClick: () => void;
@@ -295,6 +303,42 @@ export declare function relayoutNotices(): void;
 export declare function restoreFloatingAfterTransient(): void;
 
 export declare function safeAreaTop(): number;
+
+export declare type SelectFace = "label" | "short" | "icon";
+
+export declare interface SelectField {
+    readonly el: HTMLElement;
+    readonly value: string;
+    /** 值在外面改了 → 重画钮面。 */
+    refresh(): void;
+    dispose(): void;
+}
+
+export declare interface SelectFieldOpts {
+    items: () => SelectItem[];
+    /** 受控：当前值由宿主持有。 */
+    value: () => string;
+    onChange: (v: string) => void;
+    /** 弹层压在哪一层（面板 / 弹窗里传 "modal"）；默认 menu。 */
+    band?: PopupBand;
+    align?: "left" | "right";
+    ariaLabel?: string;
+    /** 钮面档（见文件头）；默认 label。 */
+    face?: SelectFace;
+}
+
+/** 一项：value = 宿主的值；label = 全名（弹层里写的）；short = 定宽钮面的缩写；icon = sprite 的 symbol id；group = 组名（换了就插组标题）。 */
+export declare interface SelectItem {
+    value: string;
+    label: string;
+    short?: string;
+    icon?: string;
+    group?: string;
+    disabled?: boolean;
+}
+
+/** 一组项 + 当前值 → 弹层的项（换组插一行组标题；当前项打勾）。纯函数。 */
+export declare function selectMenuItems(items: readonly SelectItem[], cur: string): PopupMenuItem[];
 
 export declare function showNotice(opts: NoticeOpts): NoticeHandle;
 

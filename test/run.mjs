@@ -4,4 +4,5 @@ import "./anchored-popup.test.mjs";
 import "./icon.test.mjs";
 import "./popup-menu.test.mjs";
 import "./float-window.test.mjs";
+import "./select-field.test.mjs";
 run();

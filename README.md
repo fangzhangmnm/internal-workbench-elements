@@ -1,6 +1,6 @@
 # @internal/workbench-elements
 
-> created 2026-09-09 by Claude Fable 5.1 · as-of 0.2.0（2026-11-11 加浮窗的壳） · 源 = WeebPaint v0.14.9 `src/ui/{popup-menu,notice,icon}.ts` + `src/anchored-popup.ts`（WET，不改语义）
+> created 2026-09-09 by Claude Fable 5.1 · as-of 0.3.0（2026-11-11 加浮窗的壳；2026-11-12 加下拉标准件） · 源 = WeebPaint v0.14.9 `src/ui/{popup-menu,notice,icon}.ts` + `src/anchored-popup.ts`（WET，不改语义）
 
 ```ts
 import { configureFloors, togglePopupMenu, showNotice, iconHtml } from "@internal/workbench-elements";
@@ -37,3 +37,28 @@ win.open(); win.restore({ left: 40, top: 80, width: 320 });
 - 宿主两家的差别是参数：顶边地板量谁（`hudBottom`）；显隐用 `hidden` 属性还是类名（`hiddenClass`，画画仓 = `"hidden"`）；临时藏窗（`spec.transient` + `suppressFloatingForTransient / restoreFloatingAfterTransient`）；只改宽的窗（`resize.axis: "x"`）、自己落地尺寸的窗（`resize.getSize / apply`）。
 - 壳零件的样子在 `workbench-elements.css` 的 `.wbe-float-*`（数照 `@internal/reference-window` 0.4.3 起）。窗本身的底色 / 边框 / 圆角 / 显隐归宿主；token `--bg --ink --line`，圆钮底色可另给 `--wbe-float-dot-bg`。宿主自己的小钮（关、菜单）加类名 `wbe-float-part` 就跟着淡；收起时窗里除了圆钮全藏。
 - 视口用 `innerHeight` 不用 `visualViewport`（iOS 软键盘只改后者，跟着它钳会抖）；只有给了 `bottomFloor` 的窗跟 `visualViewport` 重钳。宿主布局变了（抽屉开合）可以调 `clampAllFloatingWindows()`。
+
+## 下拉标准件 `select-field`（0.3.0 起）
+
+> added 2026-11-12 by Claude Opus 5.5（MoonSinger小弟）· MoonSinger 施工单 7-T。来历：WeebPaint v0.14.86 `src/ui/select-field.ts`（Claude Fable 5.1，2026-09-02）→ 这里（搬，不改语义、不改接口名字）。
+
+原生 `<select>` 的打开态归浏览器：iPad 弹系统的层（系统字体、夜间白底白字、装不了 SVG 图标）。这一件 = 一颗按钮 + popup-menu 的 compact 弹层。
+
+```ts
+import { mountSelectField, createSelectField } from "@internal/workbench-elements";
+const f = mountSelectField(button, {                        // 页面里已有的 <button>；现建 = createSelectField({ ...同样的, id?, className? })
+  items: () => [{ value: "treble", label: "高音谱号", short: "高", icon: "clef-treble", group: "常用" }, …],
+  value: () => state.clef,                                  // 受控：当前值归宿主
+  onChange: (v) => setClef(v),
+  band: "modal",                                            // 面板 / 弹窗里传 modal（压过面板）；默认 menu
+  face: "label",                                            // 钮面：label 全名（默认）/ short 定宽缩写 / icon 只图标（没图标的项退回缩写）
+  ariaLabel: "谱号",
+});
+f.refresh();   // 值在外面改了
+f.dispose();
+```
+
+- 弹层：`group` 换了插一行组标题（不可点）；当前项打勾；`disabled` 的灰着点不动；上下键 / 回车 / Esc 归 popup-menu。
+- 钮面：当前项的图标（有才画）+ 文字 + 右下角小三角；当前值写在 `el.dataset.value`。定宽档的宽 = 这一个下拉自己量的「最宽的缩写 + 自己的内边距」，量不到就用 CSS 的 `--select-fixed-w`（默认 72px）。
+- 样式在 `workbench-elements.css` 的 `.select-field*`，只管排版；按钮的皮（底色 / 边框 / 圆角 / 字号）用宿主自己的类。
+- 纯函数 `selectMenuItems(items, cur)` = 项 → 弹层的项（测试用、宿主也可以拿去自己开弹层）。

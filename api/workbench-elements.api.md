@@ -35,6 +35,12 @@ export function configureFloatingWindows(c: FloatingWindowsConfig): void;
 export function configureFloors(f: Partial<HostFloors>): void;
 
 // @public
+export function createSelectField(opts: SelectFieldOpts & {
+    id?: string;
+    className?: string;
+}): SelectField;
+
+// @public
 export function currentPopupMenu(): PopupMenuHandle | null;
 
 // @public
@@ -148,6 +154,9 @@ export function isNoticeOpen(id: string): boolean;
 
 // @public (undocumented)
 export function isPopupOpen(el: HTMLElement | null): boolean;
+
+// @public (undocumented)
+export function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): SelectField;
 
 // @public (undocumented)
 export interface NoticeAction {
@@ -305,6 +314,54 @@ export function restoreFloatingAfterTransient(): void;
 
 // @public (undocumented)
 export function safeAreaTop(): number;
+
+// @public (undocumented)
+export type SelectFace = "label" | "short" | "icon";
+
+// @public (undocumented)
+export interface SelectField {
+    // (undocumented)
+    dispose(): void;
+    // (undocumented)
+    readonly el: HTMLElement;
+    refresh(): void;
+    // (undocumented)
+    readonly value: string;
+}
+
+// @public (undocumented)
+export interface SelectFieldOpts {
+    // (undocumented)
+    align?: "left" | "right";
+    // (undocumented)
+    ariaLabel?: string;
+    band?: PopupBand;
+    face?: SelectFace;
+    // (undocumented)
+    items: () => SelectItem[];
+    // (undocumented)
+    onChange: (v: string) => void;
+    value: () => string;
+}
+
+// @public
+export interface SelectItem {
+    // (undocumented)
+    disabled?: boolean;
+    // (undocumented)
+    group?: string;
+    // (undocumented)
+    icon?: string;
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    short?: string;
+    // (undocumented)
+    value: string;
+}
+
+// @public
+export function selectMenuItems(items: readonly SelectItem[], cur: string): PopupMenuItem[];
 
 // @public (undocumented)
 export function showNotice(opts: NoticeOpts): NoticeHandle;

@@ -1,6 +1,7 @@
 // @internal/workbench-elements 门牌——出生 2026-09-09（Claude Fable 5.1；CatsUp 总账 A5，user 2026-09-06「也是近期要做的」）。
 // 四个原子 = WeebPaint src/ui/{popup-menu,notice,icon}.ts + src/anchored-popup.ts 的 WET 拷贝，签名以 WeebPaint api/ 为准，不改语义。
 // 0.2.0（2026-11-11，Claude Opus 5.5；CatsUp 施工单十七 / 家族周账 F-253）加第五件：浮窗的壳 float-window（WeebPaint → CatsUp 的 floating-window + panel-gizmo 搬进来，加可选的壳零件）。
+// 0.3.0（2026-11-12，Claude Opus 5.5；MoonSinger 施工单 7-T，user「当然要抽库…可以跳一个小版本」）加第六件：下拉标准件 select-field（WeebPaint 的搬进来，摘掉 Vue 的包装和画画软件自己的小三角图标）。
 // 宿主布局知识（顶栏下缘 / 浮窗顶地板）经 configureFloors 注入；sprite 归宿主，包只拼 <use>；CSS 见 src/workbench-elements.css，token 由宿主 :root 提供。
 export { configureFloors, floors, safeAreaTop, type HostFloors } from "./host-floors.ts";
 export { topToolbarBottom, positionPopup } from "./anchored-popup.ts";
@@ -19,3 +20,4 @@ export {
   raiseFloatingWindow, suppressFloatingForTransient, restoreFloatingAfterTransient, floatingWindowStack,
   type FloatingWindowsConfig, type FloatingWindowSpec, type FloatingWindowHandle, type FloatingWindowShell, type PanelPos,
 } from "./float-window.ts";
+export { mountSelectField, createSelectField, selectMenuItems, type SelectItem, type SelectFace, type SelectFieldOpts, type SelectField } from "./select-field.ts";
