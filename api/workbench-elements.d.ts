@@ -412,7 +412,7 @@ export declare interface SettingRowOpts {
     notes?: readonly RowNote[];
     /** 这一行下面常驻的一块（HTML：列表、状态行…）。 */
     belowHtml?: string;
-    /** 宿主自己的属性，名字 → 值（值库转义；名字只许字母、数字和 -，不合 = 抛错）。拼在这一行的根上。 */
+    /** 宿主自己的属性，名字 → 值（值库转义；名字只许字母、数字和 -、不许以 on 开头（事件属性），不合 = 抛错）。拼在这一行的根上。 */
     attrs?: Readonly<Record<string, string>>;
 }
 

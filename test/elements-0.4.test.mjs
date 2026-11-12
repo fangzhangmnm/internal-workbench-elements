@@ -105,6 +105,7 @@ test("[setting-row] 转义：成员名不以 Html 结尾 = 纯文字、库转义
   assert(h.startsWith('<div class="wbe-row" data-k="s&quot;&gt;&lt;img src=x&gt;">'), "属性值库转义");
   assert(settingRowHtml({ labelHtml: "<b>音源</b>" }).includes("<b>音源</b>"), "要带标记的名字给 labelHtml");
   let threw = false; try { settingRowHtml({ label: "x", attrs: { 'onclick="x" data-a': "1" } }); } catch { threw = true; } assert(threw, "属性名只许字母数字和 -");
+  for (const k of ["onclick", "OnMouseOver", "onfocus"]) { let t = false; try { settingRowHtml({ label: "x", attrs: { [k]: "alert(1)" } }); } catch { t = true; } assert(t, `属性名以 on 开头（不分大小写）= 抛错：${k}（值是外来的字时会被当脚本跑，转义救不了）`); }
   assert(!settingRowHtml({ label: "x" }).includes("wbe-row-mark"), "没有标记 = 不画");
 });
 

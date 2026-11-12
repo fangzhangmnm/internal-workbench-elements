@@ -24,13 +24,14 @@ export interface SettingRowOpts {
   notes?: readonly RowNote[];
   /** 这一行下面常驻的一块（HTML：列表、状态行…）。 */
   belowHtml?: string;
-  /** 宿主自己的属性，名字 → 值（值库转义；名字只许字母、数字和 -，不合 = 抛错）。拼在这一行的根上。 */
+  /** 宿主自己的属性，名字 → 值（值库转义；名字只许字母、数字和 -、不许以 on 开头（事件属性），不合 = 抛错）。拼在这一行的根上。 */
   attrs?: Readonly<Record<string, string>>;
 }
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const attrsHtml = (a: Readonly<Record<string, string>> | undefined): string => Object.entries(a ?? {}).map(([k, v]) => {
   if (!/^[A-Za-z0-9-]+$/.test(k)) throw new Error(`setting-row: bad attribute name ${JSON.stringify(k)}`);
+  if (/^on/i.test(k)) throw new Error(`setting-row: event-handler attribute not allowed: ${JSON.stringify(k)}`);   // onclick 这一类会把值当脚本跑：值是外来的字时转义救不了
   return ` ${k}="${esc(v)}"`;
 }).join("");
 
