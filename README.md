@@ -69,14 +69,16 @@ f.dispose();
 > WeebPaint、CatsUp 改用这几件不在这一刀里，等它们自己的会话碰到再换。
 
 - **页签条** `createTabStrip({ tabs, current, onPick })`：一排平分的格子，图标在上、小字在下，没有边框，选中的一块底色；永远一排（字放不下省略号，全名在 `title` / 读屏名里）；一格点击高度 ≥ 44 px；左右键 / Home / End 挪。只认「哪几页、图标和字、现在哪页、点了告诉宿主」——换页、记住停在哪页归宿主。`set` / `update` 不回调。
-- **面板外壳** `openPanelShell({ title, tabs?, content, buttons, closeId?, onButton?, onClose, width?, mount? })`：遮罩 + 卡片（标题 / 页签条 / 能滚的一层 / 底下一排钮）。库里不带默认文字。滚动层 `scroller` 归壳，`setContent` 只换宿主那一块。关的两条路：人关（`closeId` 钮 / 点遮罩 / Esc）= 先拆掉再回 `onClose` 一次；宿主 `close()` = 拆掉不回调；都能重复调；关了焦点回到打开前那个元素。层级 = 宿主的 `--z-modal`；壳里的下拉宿主传 `band: "modal"`。
-- **一项一行** `settingRowHtml({ label, control?, notes?, below?, attrs? })` + `wireSettingRows(root)`：名字后面几个小标记（`RowNote`，如「?」这是什么、「©」版权和使用规则；是字不是图标），点一个 = 这一行下面展开那一段，同一行一次只开一段。转义：`label` / `control` / `below` / `RowNote.html` = HTML，宿主转义；`RowNote.mark` / `RowNote.label` = 纯文字，库转义。
+- **面板外壳** `openPanelShell({ title, tabs?, content, buttons, closeId?, onButton?, onClose, width?, mount? })`：遮罩 + 卡片（标题 / 页签条 / 能滚的一层 / 底下一排钮）。点遮罩 = 按下和松手都在遮罩上才关；输入法组字时的 Esc 不关；焦点不出壳（Tab 绕圈）；人点页签换页 = 先回顶再告诉宿主。开着的时候不能换标题和钮（换语言 = 宿主关了重开）。库里不带默认文字。滚动层 `scroller` 归壳，`setContent` 只换宿主那一块。关的两条路：人关（`closeId` 钮 / 点遮罩 / Esc）= 先拆掉再回 `onClose` 一次；宿主 `close()` = 拆掉不回调；都能重复调；关了焦点回到打开前那个元素。层级 = 宿主的 `--z-modal`；壳里的下拉宿主传 `band: "modal"`。
+- **一项一行** `settingRowHtml({ label | labelHtml, controlHtml?, notes?, belowHtml?, attrs? })` + `wireSettingRows(root)`：名字后面几个小标记（`RowNote`，如「?」这是什么、「©」版权和使用规则；是字不是图标），点一个 = 这一行下面展开那一段，同一行一次只开一段。两个标记并排时各自的点击区不互相盖。`attrs` 是名字 → 值的表（值库转义，名字只许字母数字和 -）。
+
+**库收到的字符串（全库一条规矩，0.4.0 起）：成员名不以 `Html` 结尾 = 纯文字，库转义；以 `Html` 结尾（还有 `RowNote.html`）= HTML，宿主负责转义。**
 
 **面板外壳和库里已有几件怎么配合**（壳自己做什么、留给宿主什么）：
 
 | 那一件 | 壳开 / 关的时候 | 谁做 |
 |---|---|---|
-| 下拉 / 弹出菜单（select-field / popup-menu） | 壳里开着的下拉先收 Esc（它在 document 捕获阶段 preventDefault）→ 壳看到 `defaultPrevented` 不关；再按一下才关壳 | 壳（库里两件自己对好；测试 `elements-0.4.test.mjs`） |
+| 下拉 / 弹出菜单（select-field / popup-menu） | 壳里开着的下拉先收 Esc（它在 document 捕获阶段 preventDefault）→ 壳看到 `defaultPrevented` 不关；再按一下才关壳。点遮罩同理：下拉收了那一击（记在 `outside-tap.ts`）→ 壳不关 | 壳（库里两件自己对好；测试 `elements-0.4.test.mjs`、`popup-menu.test.mjs`） |
 | 下拉的层级 | 壳在 `--z-modal`，里面的下拉要 `band: "modal"` 才盖得住壳 | 宿主（建下拉时传） |
 | 开壳之前已经开着的菜单 | 壳不关别人的弹层 | 宿主 |
 | 提示条（notice） | 壳不碰；要不要重排归宿主 | 宿主 |

@@ -9,6 +9,10 @@
 //   · 能滚的那一层（scroller）归壳：宿主换内容只换自己交进来的那一块（setContent），滚动层不被换掉 = 调一项页面停在原地。
 //   · 关的两条路写死：人关（底下那颗 closeId 钮 / 点遮罩 / Esc）= 壳先拆掉自己、再回 onClose 一次；宿主关 close() = 拆掉、不回调。两条都能重复调。
 //     关了之后焦点回到打开之前的那个元素（还在页面上的话；宿主可以再挪）。
+//   · 点遮罩关 = 按下和松手都在遮罩上（卡片里按下、拖到遮罩松手不算）；壳里开着下拉时点遮罩 = 只收下拉（下拉记下了这一击，outside-tap.ts）。
+//   · 输入法组字时的 Esc（isComposing / keyCode 229）不关。壳的 Esc、页签条的左右 / Home / End 处理过就 stopPropagation（不往外冒）。
+//   · 焦点不出壳：Tab / Shift+Tab 在卡片里可聚焦的东西之间绕圈（藏着的、灰着的跳过）。
+//   · 人点页签换页 = 壳先把滚动层回顶、再回调宿主；宿主自己 tabs.set / setContent 不动滚动。
 //   · 层级：壳在宿主的 --z-modal（CSS .wbe-panel）；壳里开的下拉宿主要传 band: "modal"（popup-menu 的 band 表）。
 //   · 转义：title、钮上的字 = 纯文字（库用 textContent 写）；content 是宿主建好的节点（里面的 HTML 宿主自己负责）。
 // 和库里已有几件怎么配合（壳自己做什么、留给宿主什么）：
@@ -16,6 +20,7 @@
 //   · 浮窗（float-window）：壳不藏浮窗。要临时藏起来（suppressFloatingForTransient）归宿主。
 //   · 弹出菜单 / 下拉（popup-menu / select-field）：壳不关别人的弹层；开壳之前要不要先关菜单归宿主（多半已经关了）。Esc 的配合见上。
 import { createTabStrip, type TabStrip, type TabStripOpts } from "./tab-strip.ts";
+import { wasOutsideTap } from "./outside-tap.ts";
 
 export interface PanelButton {
   id: string;
@@ -68,9 +73,11 @@ export function openPanelShell<Tab extends string>(opts: PanelShellOpts<Tab>): P
   card.className = `wbe-panel-card wbe-panel-card--${opts.width ?? "narrow"}`;
   card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-label", opts.title); card.setAttribute("tabindex", "-1");
   const head = document.createElement("div"); head.className = "wbe-panel-title"; head.textContent = opts.title; card.appendChild(head);
-  const tabs = opts.tabs ? createTabStrip<Tab>(opts.tabs) : null;
+  const scroller = document.createElement("div"); scroller.className = "wbe-panel-scroll";
+  const hostTabs = opts.tabs;
+  const tabs = hostTabs ? createTabStrip<Tab>({ ...hostTabs, onPick: (id) => { scroller.scrollTop = 0; hostTabs.onPick(id); } }) : null;   // 人换页 = 先回顶再告诉宿主
   if (tabs) card.appendChild(tabs.el);
-  const scroller = document.createElement("div"); scroller.className = "wbe-panel-scroll"; card.appendChild(scroller);
+  card.appendChild(scroller);
   let content = opts.content; scroller.appendChild(content);
   const foot = document.createElement("div"); foot.className = "wbe-panel-btns";
   for (const b of opts.buttons) {
@@ -81,27 +88,53 @@ export function openPanelShell<Tab extends string>(opts: PanelShellOpts<Tab>): P
   card.appendChild(foot);
   el.appendChild(card);
 
-  let open = true;
+  let open = true, downOnBackdrop = false;
   const teardown = (): boolean => {
     if (!open) return false;
     open = false;
-    el.removeEventListener("click", onClick); el.removeEventListener("keydown", onKey as EventListener);
+    el.removeEventListener("pointerdown", onDown); el.removeEventListener("click", onClick); el.removeEventListener("keydown", onKey as EventListener);
     tabs?.dispose(); el.remove();
     try { if (before && before.isConnected) before.focus(); } catch { /* 焦点还不回去就算了 */ }
     return true;
   };
   const humanClose = (): void => { if (teardown()) opts.onClose(); };
+  /** 这一下按在遮罩上（卡片外面），并且不是下拉收走的那一击。 */
+  const onDown = (e: Event): void => { downOnBackdrop = e.target === el && !wasOutsideTap(e); };
   const onClick = (e: Event): void => {
-    const t = e.target as HTMLElement | null;
-    if (t === el) { humanClose(); return; }   // 点遮罩（卡片外面）
+    const t = e.target as HTMLElement | null, wasDown = downOnBackdrop; downOnBackdrop = false;
+    if (t === el) { if (wasDown) humanClose(); return; }   // 点遮罩：按下和松手都在遮罩上才算（卡片里按下、拖出来松手 = click 落在共同的祖先上，不算）
     const b = t?.closest?.<HTMLElement>("[data-panel-btn]"); if (!b || !foot.contains(b)) return;
     const id = b.dataset.panelBtn!;
     if (id === opts.closeId) humanClose(); else opts.onButton?.(id);
   };
-  const onKey = (e: KeyboardEvent): void => {
-    if (e.key !== "Escape" || e.defaultPrevented) return;   // 壳里开着的下拉先收了这一下（它 preventDefault）= 壳不关
-    e.preventDefault(); humanClose();
+  /** 卡片里能用 Tab 走到的东西（按文档顺序；藏着的子树、灰着的跳过）。 */
+  const focusables = (): HTMLElement[] => {
+    const out: HTMLElement[] = [];
+    const walk = (n: Element): void => {
+      for (const c of Array.from(n.children) as HTMLElement[]) {
+        if (c.hidden) continue;
+        const tag = c.tagName, ti = c.getAttribute("tabindex");
+        const can = ti !== null ? ti !== "-1" : tag === "BUTTON" || tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || (tag === "A" && c.getAttribute("href") !== null);
+        if (can && !(c as HTMLButtonElement).disabled) out.push(c);
+        walk(c);
+      }
+    };
+    walk(card);
+    return out;
   };
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === "Tab") {   // 焦点不出壳：两头绕圈；中间的照浏览器的来
+      const f = focusables(); if (!f.length) { e.preventDefault(); return; }
+      const at = document.activeElement, first = f[0]!, last = f[f.length - 1]!;
+      if (e.shiftKey && (at === first || !card.contains(at))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (at === last || !card.contains(at))) { e.preventDefault(); first.focus(); }
+      return;
+    }
+    if (e.key !== "Escape" || e.defaultPrevented) return;   // 壳里开着的下拉先收了这一下（它 preventDefault）= 壳不关
+    if (e.isComposing || e.keyCode === 229) return;   // 输入法组字时的 Esc 是给输入法的
+    e.preventDefault(); e.stopPropagation(); humanClose();
+  };
+  el.addEventListener("pointerdown", onDown);
   el.addEventListener("click", onClick);
   el.addEventListener("keydown", onKey as EventListener);
   (opts.mount ?? document.body).appendChild(el);

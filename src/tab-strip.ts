@@ -67,7 +67,7 @@ export function createTabStrip<Id extends string>(opts: TabStripOpts<Id>): TabSt
     const i = tabs.findIndex((t) => t.id === cur); if (i < 0 || !tabs.length) return;
     const j = e.key === "ArrowRight" ? (i + 1) % tabs.length : e.key === "ArrowLeft" ? (i - 1 + tabs.length) % tabs.length : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : -1;
     if (j < 0) return;
-    e.preventDefault(); pick(tabs[j]!.id, true);
+    e.preventDefault(); e.stopPropagation(); pick(tabs[j]!.id, true);   // 处理过的键不往外冒（外面的谱 / 键盘总闸不该再收到它）
   };
   el.addEventListener("click", onClick);
   el.addEventListener("keydown", onKey as EventListener);

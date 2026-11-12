@@ -21,6 +21,7 @@ const node = (over = {}) => {
   });
 };
 const { openAdoptedPopup, isPopupOpen } = await import("../src/index.ts");
+const { wasOutsideTap } = await import("../src/outside-tap.ts");
 
 test("[popup-menu] 菜单外滚动且锚移了位 → 关；锚没动的 scroll（iOS tap 的幽灵滚动）→ 不关；菜单内滚动 → 不关；外点 → 关", async () => {
   let aTop = 100;
@@ -40,8 +41,10 @@ test("[popup-menu] 菜单外滚动且锚移了位 → 关；锚没动的 scroll�
   eq(listeners.get("document:scroll")?.size ?? 0, 0, "关了之后 scroll 监听摘掉");
   const h2 = openAdoptedPopup(menu, { anchor, band: "css", onClose: () => closed++ });
   await tick();
-  dispatch("document", "pointerdown", { composedPath: () => [elsewhere, globalThis.document.body], stopPropagation() {}, preventDefault() {} });
+  const tap = { composedPath: () => [elsewhere, globalThis.document.body], stopPropagation() {}, preventDefault() {} };
+  dispatch("document", "pointerdown", tap);
   assert(!h2.isOpen && closed === 2, "外点 → 关");
+  assert(wasOutsideTap(tap), "外点关掉自己的那一击记下来了（面板外壳看到它就不把它当成点遮罩；0.4.0）");
 });
 
 // 0.1.3（WeebPaint 2026-09-11「子弹层不算外面」；道 2 2026-10-21 交接）：父弹层里锚着一个子 popup（弹层内 select-field 的下拉），

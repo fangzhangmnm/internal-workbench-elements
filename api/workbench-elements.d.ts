@@ -356,7 +356,7 @@ export declare interface RowNote {
     mark: string;
     /** 读屏 / 悬停的全名（纯文字，如「这是什么」「版权和使用规则」）。 */
     label: string;
-    /** 点开后这一行下面展开的那一段（HTML，宿主转义）。 */
+    /** 点开后这一行下面展开的那一段（HTML，宿主负责转义）。 */
     html: string;
 }
 
@@ -402,16 +402,18 @@ export declare function selectMenuItems(items: readonly SelectItem[], cur: strin
 export declare function settingRowHtml(o: SettingRowOpts): string;
 
 export declare interface SettingRowOpts {
-    /** 左边名字（HTML，宿主转义）。 */
-    label: string;
+    /** 左边名字（纯文字，库转义）。和 labelHtml 二选一。 */
+    label?: string;
+    /** 左边名字要带标记时用这个（HTML，宿主负责转义）。 */
+    labelHtml?: string;
     /** 右边控件（HTML：下拉、钮…）；不给 = 没有。 */
-    control?: string;
+    controlHtml?: string;
     /** 名字后面的小标记，按给的顺序；一个都没有 = 不画。同一行一次只展开一段。 */
     notes?: readonly RowNote[];
     /** 这一行下面常驻的一块（HTML：列表、状态行…）。 */
-    below?: string;
-    /** 宿主自己的属性，原样拼进这一行的根（如 ` data-k="x"`，前面带空格）。 */
-    attrs?: string;
+    belowHtml?: string;
+    /** 宿主自己的属性，名字 → 值（值库转义；名字只许字母、数字和 -，不合 = 抛错）。拼在这一行的根上。 */
+    attrs?: Readonly<Record<string, string>>;
 }
 
 export declare function showNotice(opts: NoticeOpts): NoticeHandle;

@@ -24,6 +24,7 @@
 // 图标 = sprite id（<use>，菜单在 light DOM 所以直接引用得到）。
 // 二段确认之类「选了但别关」：onPick 返回 "keep"，随后 handle.refresh() 重绘（items 是函数，开/刷新时现算）。
 
+import { noteOutsideTap } from "./outside-tap.ts";
 import { positionPopup } from "./anchored-popup.ts";
 import { iconHtml } from "./icon.ts";
 
@@ -194,6 +195,7 @@ function _mount(el: HTMLElement, opts: PopupAnchorOpts, hooks: MountHooks): Popu
     //   （WeebPaint 2026-09-11：图层调整弹层里选混合模式不许把弹层关掉；0.1.3 自 WeebPaint src/ui/popup-menu.ts 原样搬进来，道 2 2026-10-21 交接）
     if (_open.some((h) => h !== handle && el.contains(h.anchor) && path.includes(h.el))) return;
     handle.close();
+    noteOutsideTap(e);   // 记下这一击是我收的：面板外壳看到它就不当成「点遮罩」（0.4.0；原有行为不变）
     if (opts.swallowOutsideTap) { e.stopPropagation(); e.preventDefault(); }
   };
   const onKey = (e: KeyboardEvent) => {

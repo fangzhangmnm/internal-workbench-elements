@@ -7,7 +7,7 @@ import { test, eq, assert } from "./runner.mjs";
 function makeDom() {
   let active = null;
   class El {
-    constructor(tag) { this.tagName = tag.toUpperCase(); this.children = []; this.parentNode = null; this.attrs = {}; this.dataset = {}; this.style = {}; this.hidden = false; this.type = ""; this._text = ""; this.innerHTML = ""; this.ls = []; const c = new Set(); this._c = c;
+    constructor(tag) { this.tagName = tag.toUpperCase(); this.children = []; this.parentNode = null; this.attrs = {}; this.dataset = {}; this.style = {}; this.hidden = false; this.disabled = false; this.scrollTop = 0; this.type = ""; this._text = ""; this.innerHTML = ""; this.ls = []; const c = new Set(); this._c = c;
       this.classList = { add: (...x) => x.forEach((y) => c.add(y)), remove: (...x) => x.forEach((y) => c.delete(y)), contains: (x) => c.has(x), toggle: (x, on) => { const v = on ?? !c.has(x); if (v) c.add(x); else c.delete(x); return v; } }; }
     get className() { return [...this._c].join(" "); } set className(v) { this._c.clear(); for (const x of String(v).split(/\s+/).filter(Boolean)) this._c.add(x); }
     get textContent() { return this._text; } set textContent(v) { this._text = String(v); }
@@ -25,7 +25,12 @@ function makeDom() {
   const doc = { createElement: (t) => new El(t), get activeElement() { return active; }, body: null };
   doc.body = new El("body"); doc.body.parentNode = doc;
   /** 从 target 往上冒泡（只在元素上；不经过 document）。 */
-  const fire = (target, type, init = {}) => { const e = { type, target, defaultPrevented: !!init.defaultPrevented, key: init.key, preventDefault() { this.defaultPrevented = true; } }; for (let n = target; n && n !== doc; n = n.parentNode) for (const l of [...(n.ls ?? [])]) if (l.t === type) l.fn(e); return e; };
+  const fire = (target, type, init = {}) => {
+    const e = init.ev ?? { type, target, defaultPrevented: !!init.defaultPrevented, key: init.key, isComposing: !!init.isComposing, keyCode: init.keyCode ?? 0, shiftKey: !!init.shiftKey, stopped: false,
+      preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.stopped = true; } };
+    for (let n = target; n && n !== doc && !e.stopped; n = n.parentNode) for (const l of [...(n.ls ?? [])]) if (l.t === type) l.fn(e);
+    return e;
+  };
   return { doc, El, fire, setActive: (n) => { active = n; } };
 }
 async function withDom(fn) {
@@ -33,6 +38,7 @@ async function withDom(fn) {
   try { await fn(d); } finally { globalThis.document = old; }
 }
 const { createTabStrip, openPanelShell, settingRowHtml, wireSettingRows } = await import("../src/index.ts");
+const { noteOutsideTap } = await import("../src/outside-tap.ts");
 const TABS = [{ id: "ui", label: "界面", icon: "theme" }, { id: "snd", label: "音源", title: "装在这台设备上的声音" }, { id: "dev", label: "开发者" }];
 
 test("[tab-strip] 点一格 = 亮它、回调一次；点亮着的那格不回调；左右键 / Home / End 挪 = 回调；宿主 set / update 不回调", () => withDom(({ fire }) => {
@@ -60,7 +66,7 @@ test("[panel-shell] 人关（钮 / 遮罩 / Esc）= 拆掉再回 onClose 一次�
     const btn = (id) => sh.el.querySelectorAll("wbe-panel-btn").find((b) => b.dataset.panelBtn === id);
     fire(btn("x"), "click"); eq(other.join(), "x", "closeId 以外的钮回 onButton"); assert(sh.isOpen, "点别的钮不关");
     if (how === "btn") fire(btn("ok"), "click");
-    else if (how === "backdrop") fire(sh.el, "click");
+    else if (how === "backdrop") { fire(sh.el, "pointerdown"); fire(sh.el, "click"); }
     else if (how === "esc") fire(sh.content, "keydown", { key: "Escape" });
     else sh.close();
     assert(!sh.isOpen && !sh.el.isConnected, `${how}：拆掉了`);
@@ -90,11 +96,15 @@ test("[panel-shell] 换内容只换宿主那一块，滚动层还是同一个节
   sh.close();
 }));
 
-test("[setting-row] 转义：标记和读屏名库转义、名字和内容原样（宿主转义）；说明段收着；没有标记 = 不画", () => {
-  const h = settingRowHtml({ label: "<b>音源</b>", control: "<button>删</button>", notes: [{ mark: "?", label: "这是\"什么\"", html: "<i>说明</i>" }, { mark: "©", label: "版权和使用规则", html: "条款" }], attrs: ' data-k="s"' });
-  assert(h.includes("<b>音源</b>") && h.includes("<i>说明</i>") && h.includes("<button>删</button>"), "HTML 的几样原样");
+test("[setting-row] 转义：成员名不以 Html 结尾 = 纯文字、库转义（名字、标记、读屏名、属性值）；以 Html 结尾的原样；说明段收着；没有标记 = 不画", () => {
+  const h = settingRowHtml({ label: "<b>我的 .sf2</b> & \"x\"", controlHtml: "<button>删</button>", belowHtml: "<ul></ul>", notes: [{ mark: "?", label: "这是\"什么\"", html: "<i>说明</i>" }, { mark: "©", label: "版权和使用规则", html: "条款" }], attrs: { "data-k": 's"><img src=x>' } });
+  assert(h.includes("&lt;b&gt;我的 .sf2&lt;/b&gt; &amp; &quot;x&quot;") && !h.includes("<b>我的"), "名字（纯文字）库转义：从 .sf2 读出来的外来名字不会变成标签");
+  assert(h.includes("<i>说明</i>") && h.includes("<button>删</button>") && h.includes("<ul></ul>"), "以 Html 结尾的几样原样");
   assert(h.includes('aria-label="这是&quot;什么&quot;"'), "读屏名转义"); assert(h.includes(">©</button>"), "标记是字");
-  eq((h.match(/class="wbe-row-note"[^>]*hidden/g) ?? []).length, 2, "两段说明都收着"); assert(h.startsWith('<div class="wbe-row" data-k="s">'), "宿主属性拼在根上");
+  eq((h.match(/class="wbe-row-note"[^>]*hidden/g) ?? []).length, 2, "两段说明都收着");
+  assert(h.startsWith('<div class="wbe-row" data-k="s&quot;&gt;&lt;img src=x&gt;">'), "属性值库转义");
+  assert(settingRowHtml({ labelHtml: "<b>音源</b>" }).includes("<b>音源</b>"), "要带标记的名字给 labelHtml");
+  let threw = false; try { settingRowHtml({ label: "x", attrs: { 'onclick="x" data-a': "1" } }); } catch { threw = true; } assert(threw, "属性名只许字母数字和 -");
   assert(!settingRowHtml({ label: "x" }).includes("wbe-row-mark"), "没有标记 = 不画");
 });
 
@@ -108,4 +118,53 @@ test("[setting-row] 点标记 = 展开那一段、同一行别的段收起；再
   fire(marks[1], "click"); eq(notes.map((n) => n.hidden).join(), "true,false", "换一段 = 前一段收起");
   fire(marks[1], "click"); eq(notes.map((n) => n.hidden).join(), "true,true", "再点 = 收");
   off(); fire(marks[0], "click"); eq(notes[0].hidden, true, "解绑之后不响应");
+}));
+
+test("[panel-shell] 点遮罩要按下和松手都在遮罩上：卡片里按下、拖到遮罩松手（click 落在根上）不关；输入法组字时的 Esc 不关", () => withDom(({ El, fire }) => {
+  let closed = 0; const content = new El("div"), input = new El("input"); content.appendChild(input);
+  const sh = openPanelShell({ title: "设置", content, buttons: [{ id: "ok", label: "好" }], closeId: "ok", onClose: () => closed++ });
+  fire(input, "pointerdown"); fire(sh.el, "click");
+  assert(sh.isOpen && closed === 0, "卡片里按下、遮罩上松手 = 不关");
+  fire(input, "keydown", { key: "Escape", isComposing: true }); fire(input, "keydown", { key: "Escape", keyCode: 229 });
+  assert(sh.isOpen && closed === 0, "组字时的 Esc（isComposing / 229）不关");
+  fire(sh.el, "pointerdown"); fire(sh.el, "click");
+  assert(!sh.isOpen && closed === 1, "按下和松手都在遮罩上 = 关");
+}));
+
+test("[panel-shell] 壳里开着下拉时点遮罩 = 只收下拉（下拉记下这一击）、壳不关；再点一下遮罩才关", () => withDom(({ El, fire }) => {
+  let closed = 0; const sh = openPanelShell({ title: "设置", content: new El("div"), buttons: [{ id: "ok", label: "好" }], closeId: "ok", onClose: () => closed++ });
+  const ev = { type: "pointerdown", target: sh.el, defaultPrevented: false, stopped: false, preventDefault() {}, stopPropagation() { this.stopped = true; } };
+  noteOutsideTap(ev);   // 弹出菜单在 document 捕获阶段收了这一击（关掉自己）、记下它
+  fire(sh.el, "pointerdown", { ev }); fire(sh.el, "click");
+  assert(sh.isOpen && closed === 0, "这一击是下拉收的：壳不关");
+  fire(sh.el, "pointerdown"); fire(sh.el, "click");
+  assert(!sh.isOpen && closed === 1, "再点一下遮罩：壳关");
+}));
+
+test("[panel-shell / tab-strip] 新加的两件处理过的键不再往外冒（preventDefault + stopPropagation）：壳的 Esc、页签条的左右 / Home / End", () => withDom(({ El, fire }) => {
+  const sh = openPanelShell({ title: "设置", tabs: { tabs: TABS, current: "ui", onPick() {} }, content: new El("div"), buttons: [{ id: "ok", label: "好" }], closeId: "ok", onClose() {} });
+  const k = fire(sh.tabs.el, "keydown", { key: "ArrowRight" }); assert(k.defaultPrevented && k.stopped, "页签条的 ArrowRight");
+  const h = fire(sh.tabs.el, "keydown", { key: "Home" }); assert(h.defaultPrevented && h.stopped, "页签条的 Home");
+  const e = fire(sh.content, "keydown", { key: "Escape" }); assert(e.defaultPrevented && e.stopped && !sh.isOpen, "壳的 Esc");
+}));
+
+test("[panel-shell] 焦点不出壳：Tab 在最后一个可聚焦的上 = 回到第一个，Shift+Tab 在第一个上 = 到最后一个（藏着的、灰着的跳过）", () => withDom(({ doc, El, fire, setActive }) => {
+  const content = new El("div"), a = new El("button"), hiddenBox = new El("div"), inHidden = new El("button"), off = new El("button");
+  hiddenBox.hidden = true; hiddenBox.appendChild(inHidden); off.disabled = true; content.appendChild(a); content.appendChild(hiddenBox); content.appendChild(off);
+  const sh = openPanelShell({ title: "设置", tabs: { tabs: TABS, current: "ui", onPick() {} }, content, buttons: [{ id: "x", label: "别的" }, { id: "ok", label: "好" }], closeId: "ok", onClose() {} });
+  const okBtn = sh.el.querySelectorAll("wbe-panel-btn").find((b) => b.dataset.panelBtn === "ok"), first = sh.tabs.el.children.find((b) => b.getAttribute("tabindex") === "0");
+  setActive(okBtn); const t = fire(okBtn, "keydown", { key: "Tab" });
+  assert(t.defaultPrevented && doc.activeElement === first, "最后一个上按 Tab = 回到第一个（亮着的那一格页签）");
+  setActive(first); const st = fire(first, "keydown", { key: "Tab", shiftKey: true });
+  assert(st.defaultPrevented && doc.activeElement === okBtn, "第一个上按 Shift+Tab = 到最后一个");
+  setActive(a); const mid = fire(a, "keydown", { key: "Tab" }); assert(!mid.defaultPrevented, "中间的 Tab 照浏览器的来");
+  sh.close();
+}));
+
+test("[panel-shell] 人点页签换页 = 壳先把滚动层回顶、再回调；宿主自己 tabs.set / setContent 不动滚动", () => withDom(({ El, fire }) => {
+  let seen = -1; const sh = openPanelShell({ title: "设置", tabs: { tabs: TABS, current: "ui", onPick: () => { seen = sh.scroller.scrollTop; } }, content: new El("div"), buttons: [{ id: "ok", label: "好" }], closeId: "ok", onClose() {} });
+  sh.scroller.scrollTop = 120; fire(sh.tabs.el.children.find((b) => b.dataset.tab === "snd"), "click");
+  eq(seen, 0, "回调的时候滚动层已经回顶了");
+  sh.scroller.scrollTop = 80; sh.tabs.set("dev"); sh.setContent(new El("div")); eq(sh.scroller.scrollTop, 80, "宿主换页 / 换内容 = 滚动不动");
+  sh.close();
 }));

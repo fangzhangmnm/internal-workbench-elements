@@ -417,10 +417,11 @@ export function settingRowHtml(o: SettingRowOpts): string;
 
 // @public (undocumented)
 export interface SettingRowOpts {
-    attrs?: string;
-    below?: string;
-    control?: string;
-    label: string;
+    attrs?: Readonly<Record<string, string>>;
+    belowHtml?: string;
+    controlHtml?: string;
+    label?: string;
+    labelHtml?: string;
     notes?: readonly RowNote[];
 }
 

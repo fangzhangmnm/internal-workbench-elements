@@ -175,6 +175,9 @@ button.select-field { padding-right: 12px; }   /* 文字给角标让 12px */
 .wbe-row-mark { width: 16px; height: 16px; min-width: 0; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink-soft, var(--ink));
   font-size: 11px; line-height: 14px; cursor: pointer; position: relative; }
 .wbe-row-mark::after { content: ""; position: absolute; inset: -14px; }   /* 手指的点击区 ≥ 44 px，样子不变 */
+/* 两个标记并排（「?」「©」）：中间那一侧各只扩到间隔的一半（间隔 = .wbe-row-label 的 gap 4 px），不互相盖（写歌软件统筹审 0.4.0 第 7 处） */
+.wbe-row-mark:has(+ .wbe-row-mark)::after { right: -2px; }
+.wbe-row-mark + .wbe-row-mark::after { left: -2px; }
 .wbe-row-mark[aria-expanded="true"], .wbe-row-mark:hover { color: var(--accent, var(--ink)); border-color: var(--accent, var(--ink)); }
 .wbe-row-ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex: none; max-width: 62%; }
 .wbe-row-note { padding: 2px 0 4px; font-size: 12px; color: var(--ink-soft, var(--ink)); }
