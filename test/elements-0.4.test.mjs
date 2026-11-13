@@ -169,3 +169,14 @@ test("[panel-shell] 人点页签换页 = 壳先把滚动层回顶、再回调；
   sh.scroller.scrollTop = 80; sh.tabs.set("dev"); sh.setContent(new El("div")); eq(sh.scroller.scrollTop, 80, "宿主换页 / 换内容 = 滚动不动");
   sh.close();
 }));
+
+// 0.4.1（2026-11-13 Claude Opus 5.5，MoonSinger小弟）：窄宽度下名字不被控件盖住。这里的 DOM 假件不排版，所以守的是规则本身；
+//   真排版的那一条在写歌软件 test/e2e/settings-libs.mjs（英文手机宽：每一行名字的右边不压到控件）。
+test("[setting-row] 窄宽度：行能折、名字不缩到比自己的字还窄、控件能占满一整行（不再是最多 62%）", async () => {
+  const fs = await import("node:fs"), css = fs.readFileSync(new URL("../src/workbench-elements.css", import.meta.url), "utf8");
+  const rule = (sel) => { const m = new RegExp(`(?:^|\\n)${sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`).exec(css); return m ? m[1] : ""; };
+  assert(/flex-wrap:\s*wrap/.test(rule(".wbe-row-head")), "行头能折");
+  assert(!/min-width:\s*0\b/.test(rule(".wbe-row-label")), "名字没有 min-width: 0（不许被挤到比自己的字还窄）");
+  const ctl = rule(".wbe-row-ctl");
+  assert(/max-width:\s*100%/.test(ctl) && !/62%/.test(ctl) && /margin-left:\s*auto/.test(ctl), "控件能占满一整行、换行后靠右");
+});
