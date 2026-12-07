@@ -26,3 +26,6 @@ export { mountSelectField, createSelectField, selectMenuItems, type SelectItem, 
 export { createTabStrip, type TabSpec, type TabStripOpts, type TabStrip } from "./tab-strip.ts";
 export { openPanelShell, type PanelButton, type PanelShellOpts, type PanelShell } from "./panel-shell.ts";
 export { settingRowHtml, wireSettingRows, type RowNote, type SettingRowOpts } from "./setting-row.ts";
+// 0.5.0（2026-12-07，Claude Opus 5.5；CatsUp 层级窗口，user 11-11 批的那一次小号、12-07「搬」）：第十件树形列表（只画看得见的行、拖、右键、钉子）+ 它的拖拽。
+export { mountTreeList, type TreeList, type TreeListCallbacks, type TreeListCell, type TreeListInput, type TreeListOpts, type TreeListRow, type TreeListText } from "./tree-list.ts";
+export { attachTreeDrag, dropAt, rowAtY, subtreeEnd, type TreeDragOpts, type TreeDrop, type TreeRow } from "./tree-drag.ts";

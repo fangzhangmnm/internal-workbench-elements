@@ -183,3 +183,41 @@ button.select-field { padding-right: 12px; }   /* 文字给角标让 12px */
 .wbe-row-mark[aria-expanded="true"], .wbe-row-mark:hover { color: var(--accent, var(--ink)); border-color: var(--accent, var(--ink)); }
 .wbe-row-ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex: none; max-width: 100%; margin-left: auto; }
 .wbe-row-note { padding: 2px 0 4px; font-size: 12px; color: var(--ink-soft, var(--ink)); }
+
+/* ---------- 树形列表（0.5.0，tree-list.ts / tree-drag.ts；2026-12-07 从 CatsUp 搬来，Claude Opus 5.5） ----------
+   只画看得见的行：列表 position: relative、高度 = 行数 × 行高（库写在元素上）；每一行绝对定位在 i × 行高。
+   token：--ink --line --bg --accent --accent-soft --ink-soft（宿主 :root 给）；--wbe-tree-hover（没给 = 淡灰）。 */
+.wbe-tree { position: relative; }
+.wbe-tree-rows { position: absolute; inset: 0; }
+.wbe-tree-row { position: absolute; left: 0; right: 0; box-sizing: border-box; display: flex; align-items: center; gap: 2px; border-radius: 6px;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; color: var(--ink); }
+.wbe-tree-row:hover { background: var(--wbe-tree-hover, rgba(0,0,0,.06)); }
+.wbe-tree-row.is-selected { background: var(--accent); color: #fff; }
+.wbe-tree-row.is-here { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.wbe-tree-row.is-here > .wbe-tree-name { font-weight: 700; color: var(--accent); }
+.wbe-tree-row.is-hidden > .wbe-tree-name { opacity: .45; }
+.wbe-tree-row.in-band { box-shadow: inset 3px 0 0 var(--ink-soft, var(--line)); }   /* 摊开的那一组：同一深度、左边一条竖线圈住——不是缩进，不是孩子 */
+.wbe-tree-row.is-fresh { animation: wbe-tree-fresh 1200ms ease-out; }   /* 时长和 tree-list.ts 的 FLASH_MS 一样 */
+@keyframes wbe-tree-fresh { 0%, 30% { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); } 15% { background: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); } 100% { box-shadow: inset 0 0 0 2px transparent; } }
+.wbe-tree-caret { width: 22px; height: 28px; flex: none; border: 0; padding: 0; background: none; color: inherit; font-size: 11px; }
+.wbe-tree-kind { display: inline-flex; flex: none; opacity: .65; margin-right: 2px; }
+.wbe-tree-kind svg { width: 15px; height: 15px; }
+.wbe-tree-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.wbe-tree-name.is-unnamed { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; opacity: .55; }
+.wbe-tree-row.is-hidden > .wbe-tree-name.is-unnamed { opacity: .3; }
+.wbe-tree-count { flex: none; font-size: 12px; color: var(--ink-soft, var(--ink)); padding: 2px 6px; font-variant-numeric: tabular-nums; border: 0; background: none; font-family: inherit; border-radius: 6px; cursor: pointer; }
+.wbe-tree-count:hover { background: var(--wbe-tree-hover, rgba(0,0,0,.06)); }
+.wbe-tree-cell { width: 30px; height: 30px; flex: none; border: 0; padding: 6px; border-radius: 6px; background: none; color: inherit; opacity: .55; }
+.wbe-tree-cell.is-on, .wbe-tree-cell[data-act="rename"] { opacity: 1; }
+.wbe-tree-row:hover .wbe-tree-cell { opacity: 1; }
+.wbe-tree-cell svg { width: 18px; height: 18px; }
+.wbe-tree-row.is-selected .wbe-tree-count, .wbe-tree-row.is-selected .wbe-tree-kind { color: inherit; opacity: .9; }
+.wbe-tree-rename { flex: 1 1 auto; min-width: 0; font: inherit; font-size: 14px; padding: 2px 6px; border: 1px solid var(--accent); border-radius: 6px; background: var(--bg, #fff); color: var(--ink, #111); }
+.wbe-tree-anchor { position: absolute; left: 0; right: 0; pointer-events: none; visibility: hidden; }
+/* 拖：放进去 = 整行描边；插入 = 一条带缩进的线 + 父亲那行淡底；拖着的那行变淡 */
+.wbe-tree.is-dragging .wbe-tree-row { cursor: grabbing; }
+.wbe-tree-row.is-drag-source { opacity: .45; }
+.wbe-tree-row.is-drop-into { box-shadow: inset 0 0 0 2px var(--accent); }
+.wbe-tree-row.is-drop-parent { background: var(--accent-soft, rgba(0,0,0,.06)); }
+.wbe-tree-drop-line { position: absolute; right: 4px; height: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; z-index: 1; }
+.wbe-tree-drop-line::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--accent); background: var(--bg, #fff); box-sizing: border-box; }

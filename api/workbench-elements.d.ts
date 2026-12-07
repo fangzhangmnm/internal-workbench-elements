@@ -5,6 +5,9 @@ export declare interface AdoptedPopupOpts extends PopupAnchorOpts {
     position?: "anchor" | "css";
 }
 
+/** 把拖拽挂到列表上（事件委托：列表内容重画不掉）。返回拆掉的函数。列表要 position: relative（插入线按它定位）。 */
+export declare function attachTreeDrag(list: HTMLElement, opts: TreeDragOpts): () => void;
+
 /** 所有开着的窗重钳一遍、再叫各自的 onViewport（和视口事件同一条路）。宿主布局变了（抽屉开合这类）时调。 */
 export declare function clampAllFloatingWindows(): void;
 
@@ -36,6 +39,16 @@ export declare function createTabStrip<Id extends string>(opts: TabStripOpts<Id>
 
 /** 最上层的 popup（没有 = null）。 */
 export declare function currentPopupMenu(): PopupMenuHandle | null;
+
+/** 落点（纯函数）：at.row = 指针在哪一行（越界按最近的那行）、fy = 在那一行里的竖向位置 0..1、depth = 想要的深度（宿主按横向挪了几格缩进算）。 */
+export declare function dropAt(rows: readonly TreeRow[], dragged: number, at: {
+    row: number;
+    fy: number;
+    depth: number;
+}, opts?: {
+    minDepth?: number;
+    edge?: number;
+}): TreeDrop | null;
 
 /** 现在的顶地板（px）：浮窗拖把的上沿不高过它。= computeTopFloor(安全区, hudBottom())，每次现量（旋转 / 顶排显隐 / 安全区变了都准）。 */
 export declare function floatingTopFloor(): number;
@@ -190,6 +203,9 @@ export declare function isNoticeOpen(id: string): boolean;
 export declare function isPopupOpen(el: HTMLElement | null): boolean;
 
 export declare function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): SelectField;
+
+/** 装进 host（一个会被这里清空、重画的元素）。 */
+export declare function mountTreeList(host: HTMLElement, cb: TreeListCallbacks, opts: TreeListOpts): TreeList;
 
 export declare interface NoticeAction {
     label: string;
@@ -351,6 +367,12 @@ export declare function relayoutNotices(): void;
 /** 出那个模式：只把上一次 suppressFloatingForTransient 藏起来的窗放回来。 */
 export declare function restoreFloatingAfterTransient(): void;
 
+/** 指针的竖向位置 → 第几行、在那一行里的哪里（纯函数）。y = 相对列表顶的像素；越过最后一行 = 最后一行的底。 */
+export declare function rowAtY(y: number, rowHeight: number, count: number): {
+    row: number;
+    fy: number;
+};
+
 export declare interface RowNote {
     /** 名字后面那个小标记上的字（纯文字，如 "?"、"©"；是字不是图标）。 */
     mark: string;
@@ -418,6 +440,9 @@ export declare interface SettingRowOpts {
 
 export declare function showNotice(opts: NoticeOpts): NoticeHandle;
 
+/** i 那一行的子孙到哪为止（不含）。 */
+export declare function subtreeEnd(rows: readonly TreeRow[], i: number): number;
+
 /** 宿主进一个「临时藏窗」的模式（画画仓的变形 / 裁切这类）：开着的、给了 spec.transient、keepDuring 里没有这个模式的窗先藏起来（不叫 onOpenChange）。连着调 = 先复原再按新模式藏。 */
 export declare function suppressFloatingForTransient(mode: string): void;
 
@@ -455,6 +480,123 @@ export declare function toggleAdoptedPopup(el: HTMLElement, opts: AdoptedPopupOp
 export declare function togglePopupMenu<Id extends string>(opts: PopupMenuOpts<Id>): PopupMenuHandle | null;
 
 export declare function topToolbarBottom(): number;
+
+export declare interface TreeDragOpts {
+    /** 一行的选择器；行元素带 data-index（第几行）。 */
+    readonly rowSelector: string;
+    /** 一行多高（像素）：第 i 行摆在列表顶上往下 i × rowHeight。 */
+    readonly rowHeight: number;
+    rows(): readonly TreeRow[];
+    /** 一格缩进多少像素（判深度 + 插入线缩进）。 */
+    readonly indent: number;
+    /** 第 0 层插入线的左缘（像素，相对列表）。 */
+    readonly lineLeft: number;
+    readonly minDepth?: number;
+    /** 自动滚的那个元素（缺 = 列表自己）。 */
+    readonly scroller?: HTMLElement;
+    canDrag?(row: number): boolean;
+    onDrop(dragged: number, drop: TreeDrop): void;
+    /** 手指长按起拖、没挪就松手。 */
+    onHold?(row: number, el: HTMLElement): void;
+}
+
+export declare type TreeDrop = 
+/** 放进 parent 那一行（当它的孩子）。 */
+    {
+    readonly kind: "into";
+    readonly parent: number;
+}
+/** 插进 parent（−1 = 最外层）的孩子里、before 那一行前面（null = 排最后）；插入线画在 lineAfter 那一行下面、缩进到 depth。 */
+| {
+    readonly kind: "insert";
+    readonly parent: number;
+    readonly before: number | null;
+    readonly depth: number;
+    readonly lineAfter: number;
+};
+
+export declare interface TreeList {
+    set(input: TreeListInput): void;
+    /** 钉在 row 那一行上的元素（不画东西，跟着那一行的位置走；行没了 = 不显示）。同一个列表一直是同一个元素，给宿主弹出的窗当钉子。 */
+    anchor(row: string): HTMLElement;
+    close(): void;
+}
+
+export declare interface TreeListCallbacks {
+    tap(row: string, how: {
+        readonly clicks: number;
+        readonly shift: boolean;
+        readonly ctrl: boolean;
+    }): void;
+    expand(row: string, open: boolean): void;
+    count(row: string): void;
+    cell(row: string, cell: string): void;
+    rename(row: string, name: string): void;
+    /** 拖到了 parent 那一行底下、before 那一行前面（null = 排最后）。 */
+    drop(row: string, parent: string, before: string | null): void;
+    /** 右键一行、手指长按一行没挪。不给 = 右键什么都不做。 */
+    context?(row: string): void;
+}
+
+export declare interface TreeListCell {
+    readonly id: string;
+    readonly icon: string;
+    readonly label: string; /** 开着的样子（锁着、锁定了选择……）：画实一点。不写 = 平常的样子。 */
+    readonly on?: boolean;
+}
+
+export declare interface TreeListInput {
+    readonly rows: readonly TreeListRow[];
+    /** 拖的时候落点最浅到第几层。 */
+    readonly minDragDepth: number;
+}
+
+export declare interface TreeListOpts {
+    readonly text: TreeListText;
+    /** 行多了由谁滚（缺 = host）。host 要在它里面。 */
+    readonly scroller?: HTMLElement;
+    /** 一行多高（像素，缺 = 32）。 */
+    readonly rowHeight?: number;
+}
+
+export declare interface TreeListRow {
+    readonly id: string;
+    readonly depth: number;
+    readonly label: string;
+    /** 没起名：淡色等宽。 */
+    readonly unnamed?: boolean;
+    readonly icon?: string;
+    /** 小三角；没有孩子 = null。 */
+    readonly caret: "open" | "closed" | null;
+    /** 样子的记号：selected / here / hidden / band / fresh（刚出现的：闪一下、滚到看得见）。不认识的不画。 */
+    readonly marks: readonly string[];
+    /** 「×N」那颗钮：n = 几份、open = 摊开着。 */
+    readonly count?: {
+        readonly n: number;
+        readonly open: boolean;
+    };
+    readonly cells: readonly TreeListCell[];
+    readonly rename: boolean;
+    readonly drag: boolean;
+}
+
+/** 列表上给人看的字（库里不带默认文字；都是纯文字，库转义）。 */
+export declare interface TreeListText {
+    readonly expand: string;
+    readonly collapse: string;
+    readonly rename: string;
+    /** 改名的输入框的无障碍名字。 */
+    readonly nameField: string;
+    /** 「×N」摊开着 / 合着时的悬停提示。 */
+    readonly mergeCopies: string;
+    readonly spreadCopies: string;
+    /** 没起名的那一行悬停提示里跟在名字后面的一句。 */
+    readonly unnamedSuffix: string;
+}
+
+export declare interface TreeRow {
+    readonly depth: number;
+}
 
 /** 在根上挂一次：点某一行的小标记 = 这一行下面展开那一段（同一行别的段收起），再点收。回一个解绑。 */
 export declare function wireSettingRows(root: HTMLElement): () => void;

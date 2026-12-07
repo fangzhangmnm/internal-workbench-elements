@@ -11,6 +11,9 @@ export interface AdoptedPopupOpts extends PopupAnchorOpts {
 }
 
 // @public
+export function attachTreeDrag(list: HTMLElement, opts: TreeDragOpts): () => void;
+
+// @public
 export function clampAllFloatingWindows(): void;
 
 // @public (undocumented)
@@ -45,6 +48,16 @@ export function createTabStrip<Id extends string>(opts: TabStripOpts<Id>): TabSt
 
 // @public
 export function currentPopupMenu(): PopupMenuHandle | null;
+
+// @public
+export function dropAt(rows: readonly TreeRow[], dragged: number, at: {
+    row: number;
+    fy: number;
+    depth: number;
+}, opts?: {
+    minDepth?: number;
+    edge?: number;
+}): TreeDrop | null;
 
 // @public
 export function floatingTopFloor(): number;
@@ -160,6 +173,9 @@ export function isPopupOpen(el: HTMLElement | null): boolean;
 
 // @public (undocumented)
 export function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): SelectField;
+
+// @public
+export function mountTreeList(host: HTMLElement, cb: TreeListCallbacks, opts: TreeListOpts): TreeList;
 
 // @public (undocumented)
 export interface NoticeAction {
@@ -354,6 +370,12 @@ export function relayoutNotices(): void;
 // @public
 export function restoreFloatingAfterTransient(): void;
 
+// @public
+export function rowAtY(y: number, rowHeight: number, count: number): {
+    row: number;
+    fy: number;
+};
+
 // @public (undocumented)
 export interface RowNote {
     html: string;
@@ -429,6 +451,9 @@ export interface SettingRowOpts {
 export function showNotice(opts: NoticeOpts): NoticeHandle;
 
 // @public
+export function subtreeEnd(rows: readonly TreeRow[], i: number): number;
+
+// @public
 export function suppressFloatingForTransient(mode: string): void;
 
 // @public (undocumented)
@@ -465,6 +490,142 @@ export function togglePopupMenu<Id extends string>(opts: PopupMenuOpts<Id>): Pop
 
 // @public (undocumented)
 export function topToolbarBottom(): number;
+
+// @public (undocumented)
+export interface TreeDragOpts {
+    // (undocumented)
+    canDrag?(row: number): boolean;
+    readonly indent: number;
+    readonly lineLeft: number;
+    // (undocumented)
+    readonly minDepth?: number;
+    // (undocumented)
+    onDrop(dragged: number, drop: TreeDrop): void;
+    onHold?(row: number, el: HTMLElement): void;
+    readonly rowHeight: number;
+    // (undocumented)
+    rows(): readonly TreeRow[];
+    readonly rowSelector: string;
+    readonly scroller?: HTMLElement;
+}
+
+// @public (undocumented)
+export type TreeDrop =
+/** 放进 parent 那一行（当它的孩子）。 */
+    {
+    readonly kind: "into";
+    readonly parent: number;
+}
+/** 插进 parent（−1 = 最外层）的孩子里、before 那一行前面（null = 排最后）；插入线画在 lineAfter 那一行下面、缩进到 depth。 */
+| {
+    readonly kind: "insert";
+    readonly parent: number;
+    readonly before: number | null;
+    readonly depth: number;
+    readonly lineAfter: number;
+};
+
+// @public (undocumented)
+export interface TreeList {
+    anchor(row: string): HTMLElement;
+    // (undocumented)
+    close(): void;
+    // (undocumented)
+    set(input: TreeListInput): void;
+}
+
+// @public (undocumented)
+export interface TreeListCallbacks {
+    // (undocumented)
+    cell(row: string, cell: string): void;
+    context?(row: string): void;
+    // (undocumented)
+    count(row: string): void;
+    drop(row: string, parent: string, before: string | null): void;
+    // (undocumented)
+    expand(row: string, open: boolean): void;
+    // (undocumented)
+    rename(row: string, name: string): void;
+    // (undocumented)
+    tap(row: string, how: {
+        readonly clicks: number;
+        readonly shift: boolean;
+        readonly ctrl: boolean;
+    }): void;
+}
+
+// @public (undocumented)
+export interface TreeListCell {
+    // (undocumented)
+    readonly icon: string;
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly label: string;
+    // (undocumented)
+    readonly on?: boolean;
+}
+
+// @public (undocumented)
+export interface TreeListInput {
+    readonly minDragDepth: number;
+    // (undocumented)
+    readonly rows: readonly TreeListRow[];
+}
+
+// @public (undocumented)
+export interface TreeListOpts {
+    readonly rowHeight?: number;
+    readonly scroller?: HTMLElement;
+    // (undocumented)
+    readonly text: TreeListText;
+}
+
+// @public (undocumented)
+export interface TreeListRow {
+    readonly caret: "open" | "closed" | null;
+    // (undocumented)
+    readonly cells: readonly TreeListCell[];
+    readonly count?: {
+        readonly n: number;
+        readonly open: boolean;
+    };
+    // (undocumented)
+    readonly depth: number;
+    // (undocumented)
+    readonly drag: boolean;
+    // (undocumented)
+    readonly icon?: string;
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly label: string;
+    readonly marks: readonly string[];
+    // (undocumented)
+    readonly rename: boolean;
+    readonly unnamed?: boolean;
+}
+
+// @public
+export interface TreeListText {
+    // (undocumented)
+    readonly collapse: string;
+    // (undocumented)
+    readonly expand: string;
+    readonly mergeCopies: string;
+    readonly nameField: string;
+    // (undocumented)
+    readonly rename: string;
+    // (undocumented)
+    readonly spreadCopies: string;
+    readonly unnamedSuffix: string;
+}
+
+// @public (undocumented)
+export interface TreeRow {
+    // (undocumented)
+    readonly depth: number;
+}
 
 // @public
 export function wireSettingRows(root: HTMLElement): () => void;

@@ -86,3 +86,14 @@ f.dispose();
 | 提示条（notice） | 壳不碰；要不要重排归宿主 | 宿主 |
 | 浮窗（float-window） | 壳不藏；要临时藏（`suppressFloatingForTransient`）归宿主 | 宿主 |
 | 键盘 | 壳只在自己的根上听（不挂 document / window） | 壳 |
+
+## 树形列表 `tree-list`、树的拖拽 `tree-drag`（0.5.0 起）
+
+`mountTreeList(host, 回调, { text, scroller?, rowHeight? })` → `{ set(输入), anchor(行), close() }`。
+
+- 输入 = 展开之后的每一行（照显示的先后，带深度）；展开着哪些归宿主。回调原样带着行的 id：`tap`、`expand`、`count`（「×N」）、`cell`（行尾的格子）、`rename`、`drop`、`context`（右键、手指长按没挪）。
+- 只画看得见的行：行高固定（`rowHeight`，缺 = 32），第 i 行摆在 i × 行高，列表的高度 = 行数 × 行高，滚动只换看得见的那一段。宿主照旧交全部的行。
+- `anchor(行)`：一个跟着那一行走的元素（不画东西），给宿主弹出的窗当钉子；行元素每次重画都换，钉子一直是同一个。
+- 字全由宿主给（`TreeListText`，纯文字）。样子的记号：`selected` / `here` / `hidden` / `band` / `fresh`（闪一下、滚到看得见）。
+- token：`--ink --line --bg --accent --accent-soft --ink-soft`，`--wbe-tree-hover`（没给 = 淡灰）。
+- `attachTreeDrag` 可以单独用：行元素带 `data-index`，第 i 行摆在 i × `rowHeight`；落点的判法是纯函数 `dropAt`、`rowAtY`。
