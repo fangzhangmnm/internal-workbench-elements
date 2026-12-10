@@ -38,20 +38,24 @@ export function computeTopFloor(safeTop: number, hudBottom: number | null): numb
 export interface FloatingWindowsConfig {
   /** HUD 顶排的下缘（px，视口坐标），浮窗的拖把不进到它上面；返回 null = 顶排现在看不见。每次钳制现量。不给 = 用 host-floors 的 floors.floatingTop()（没配过 floors = 安全区）。 */
   hudBottom?: () => number | null;
+  /** 顶地板整个由宿主给（px，视口坐标；0 = 整个视口都能拖到）。给了它 = 不用上面那条算法（安全区、24、hudBottom 都不看）。每次钳制现量。不给 / 给 null = 照 computeTopFloor。0.5.1 加（CatsUp：user 2026-12-10「建议是全视口都可以拖」）。 */
+  topFloor?: (() => number) | null;
   /** 显隐用的类名（画画仓 = "hidden"：有这个类 = 藏着）。不给 / 给 null = 用元素的 hidden 属性。 */
   hiddenClass?: string | null;
   /** z 序底数的兜底：先读宿主 :root 的 CSS 变量 --z-window，读不到才用它。不给 = 200。第 i 扇（从下往上）的 z-index = 底数 + i。 */
   zBase?: number;
 }
-const _cfg: { hudBottom: (() => number | null) | null; hiddenClass: string | null; zBase: number } = { hudBottom: null, hiddenClass: null, zBase: 200 };
+const _cfg: { hudBottom: (() => number | null) | null; topFloor: (() => number) | null; hiddenClass: string | null; zBase: number } = { hudBottom: null, topFloor: null, hiddenClass: null, zBase: 200 };
 /** 配宿主的布局知识（只改给了的项；可以再调，后调的盖先调的）。不调 = FloatingWindowsConfig 里写的缺省。 */
 export function configureFloatingWindows(c: FloatingWindowsConfig): void {
   if (c.hudBottom !== undefined) _cfg.hudBottom = c.hudBottom;
+  if (c.topFloor !== undefined) _cfg.topFloor = c.topFloor;
   if (c.hiddenClass !== undefined) _cfg.hiddenClass = c.hiddenClass;
   if (c.zBase !== undefined) { _cfg.zBase = c.zBase; _base = 0; }
 }
-/** 现在的顶地板（px）：浮窗拖把的上沿不高过它。= computeTopFloor(安全区, hudBottom())，每次现量（旋转 / 顶排显隐 / 安全区变了都准）。 */
+/** 现在的顶地板（px）：浮窗拖把的上沿不高过它。宿主配了 topFloor = 照它；没配 = computeTopFloor(安全区, hudBottom())。每次现量（旋转 / 顶排显隐 / 安全区变了都准）。 */
 export function floatingTopFloor(): number {
+  if (_cfg.topFloor) { try { const v = _cfg.topFloor(); if (Number.isFinite(v)) return Math.max(0, v); } catch { /* 量不到 = 照算法 */ } }
   let safe = 0;
   try { safe = safeAreaTop(); } catch { safe = 0; }
   let hud: number | null;
@@ -154,7 +158,9 @@ export interface FloatingWindowHandle {
   dispose(): void;
 }
 
-interface Entry { el: HTMLElement; spec: FloatingWindowSpec; handle: FloatingWindowHandle; drag: GizmoHandle | null; resize: GizmoHandle | null; suppressed: boolean; onRaise: (e: Event) => void; offs: (() => void)[] }
+interface Entry { el: HTMLElement; spec: FloatingWindowSpec; handle: FloatingWindowHandle; drag: GizmoHandle | null; resize: GizmoHandle | null; suppressed: boolean; onRaise: (e: Event) => void; offs: (() => void)[];
+  /** 只排前后的成员（joinFloatingWindowStack）：显隐、钳制、临时藏窗都不归库。 */
+  guest?: boolean }
 
 const _stack: Entry[] = [];   // z 序：末位最高
 let _base = 0;
@@ -179,7 +185,7 @@ function sizeOf(en: Entry, hint?: { width?: number; height?: number }): { w: num
 }
 function writePos(en: Entry, pos: PanelPos): void { en.el.style.left = `${pos.left}px`; en.el.style.right = "auto"; en.el.style.top = `${pos.top}px`; }
 function clampEntry(en: Entry): void {
-  if (isHidden(en.el) || !(vw() > 0) || !(vh() > 0)) return;
+  if (en.guest || isHidden(en.el) || !(vw() > 0) || !(vh() > 0)) return;
   // 能改大小的窗：比能用的地方还大 = 先缩到放得下（不小于最小值），再挪
   const rs = en.spec.resize;
   if (rs && !rs.apply) {
@@ -333,6 +339,30 @@ export function registerFloatingWindow(el: HTMLElement, spec: FloatingWindowSpec
   return handle;
 }
 
+/** 只排前后的成员的手柄。 */
+export interface FloatingWindowGuest {
+  /** 置顶（这扇窗打开的时候叫）。 */
+  raise(): void;
+  /** 出 z 栈、摘掉监听、清掉库写的 z-index。 */
+  dispose(): void;
+}
+/** 让一扇不归这个库管的窗（别的库的窗，比如 @internal/reference-window 的参考窗）和浮窗排同一个前后：按在它上面 = 置顶，库写它的内联 z-index（底数 + 栈位）。
+ *  库只管这一样：它的显隐、位置、大小、钳制照旧归它自己。同一个元素再加入 = 先拆旧的。0.5.1 加。 */
+export function joinFloatingWindowStack(el: HTMLElement, id: string): FloatingWindowGuest {
+  _stack.find((e) => e.el === el)?.handle.dispose();
+  const en: Entry = { el, spec: { id }, handle: null as unknown as FloatingWindowHandle, drag: null, resize: null, suppressed: false, onRaise: () => raise(en), offs: [], guest: true };
+  const dispose = (): void => {
+    el.removeEventListener("pointerdown", en.onRaise, true);
+    const i = _stack.indexOf(en); if (i >= 0) _stack.splice(i, 1);
+    el.style.zIndex = ""; normalizeZ();
+  };
+  // 栈里的每一项都要有 handle（同一个元素再登记时靠它拆）；别的口对只排前后的成员没有意义，都是空的
+  en.handle = { el, id, open() {}, close() {}, toggle: () => true, isOpen: () => true, raise: () => raise(en), clamp() {}, restore() {}, collapsed: () => false, setCollapsed() {}, dispose };
+  _stack.unshift(en); normalizeZ();
+  el.addEventListener("pointerdown", en.onRaise, true);
+  return { raise: () => raise(en), dispose };
+}
+
 /** 按元素找句柄（库内用）。 */
 export function floatingWindowOf(el: HTMLElement | null): FloatingWindowHandle | null { return el ? _stack.find((e) => e.el === el)?.handle ?? null : null; }
 /** 按元素置顶（没注册过 / null = 不做）。 */
@@ -344,7 +374,7 @@ export function suppressFloatingForTransient(mode: string): void {
   restoreFloatingAfterTransient();   // 防套用：先复原再藏
   for (const en of _stack) {
     const t = en.spec.transient;
-    if (!t || t.keepDuring.includes(mode) || isHidden(en.el)) continue;
+    if (en.guest || !t || t.keepDuring.includes(mode) || isHidden(en.el)) continue;
     setHidden(en.el, true); en.suppressed = true;
   }
 }

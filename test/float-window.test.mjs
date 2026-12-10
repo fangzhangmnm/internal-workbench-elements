@@ -32,7 +32,7 @@ function node(tag = "div", init = {}) {
 }
 
 const {
-  registerFloatingWindow, configureFloatingWindows, floatingTopFloor, computeTopFloor, raiseFloatingWindow,
+  registerFloatingWindow, configureFloatingWindows, floatingTopFloor, computeTopFloor, raiseFloatingWindow, joinFloatingWindowStack,
   suppressFloatingForTransient, restoreFloatingAfterTransient, floatingWindowStack,
 } = await import("../src/index.ts");
 const { isKnobDrag, SHELL_KNOB_DRAG_PX, SHELL_IDLE_MS } = await import("../src/float-window.ts");
@@ -44,7 +44,7 @@ async function withEnv(opts, fn) {
   doc.createElement = (tag) => node(tag);
   if (opts.fakeTimers) { globalThis.setTimeout = (f, ms) => { const id = ++seq; timers.set(id, { f, ms }); return id; }; globalThis.clearTimeout = (id) => { timers.delete(id); }; }
   if (opts.hover !== undefined) globalThis.matchMedia = () => ({ matches: opts.hover });
-  configureFloatingWindows({ hudBottom: () => null });   // 顶地板 = 安全区 20 + 死区 24 = 44（不受别的测试配的 floors 影响）
+  configureFloatingWindows({ hudBottom: () => null, topFloor: null });   // 顶地板 = 安全区 20 + 死区 24 = 44（不受别的测试配的 floors 影响）
   const fire = () => { const all = [...timers.values()]; timers.clear(); for (const t of all) t.f(); return all.map((t) => t.ms); };
   try { await fn({ fire, timers }); }
   finally { doc.createElement = oldCreate; globalThis.setTimeout = oldST; globalThis.clearTimeout = oldCT; if (oldMM === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = oldMM; }
@@ -110,6 +110,26 @@ test("[float-window] z 序：开 = 置顶；raise 换到最上；内联 z-index 
   assert(Number(a.style.zIndex) > Number(b.style.zIndex), "置顶的 z 大");
   ha.dispose(); hb.dispose();
   assert(!floatingWindowStack().includes("t-za") && !floatingWindowStack().includes("t-zb"), "拆了就出栈");
+}));
+
+test("[float-window] 0.5.1 顶地板整个由宿主给：给了 = 照它（0 = 拖到视口顶），给 null = 回到算法", () => withEnv({}, () => {
+  configureFloatingWindows({ hudBottom: () => 90, topFloor: () => 0 }); eq(floatingTopFloor(), 0);
+  const el = node("div", { w: 100, h: 100 }); el.hidden = true;
+  const h = registerFloatingWindow(el, { id: "t-top0" });
+  h.open(); h.restore({ left: 50, top: -30 }); eq(el.style.top, "0px", "钳到视口顶");
+  configureFloatingWindows({ topFloor: null }); eq(floatingTopFloor(), 94);
+  h.dispose();
+}));
+
+test("[float-window] 0.5.1 只排前后的成员：按在它上面 = 置顶、库写 z-index；钳制和显隐不碰它；拆了清掉", () => withEnv({}, () => {
+  const a = node("div", { w: 100, h: 100 }), g = node("div", { w: 100, h: 100 }); a.hidden = true;
+  const ha = registerFloatingWindow(a, { id: "t-ga" }), hg = joinFloatingWindowStack(g, "t-guest");
+  ha.open(); eq(floatingWindowStack().at(-1), "t-ga");
+  hg.raise(); eq(floatingWindowStack().at(-1), "t-guest"); assert(Number(g.style.zIndex) > Number(a.style.zIndex), "置顶的 z 大");
+  ha.raise(); assert(Number(a.style.zIndex) > Number(g.style.zIndex), "浮窗又到上面");
+  g.style.top = "-500px"; g.hidden = false; ha.clamp(); eq(g.style.top, "-500px", "库不钳它");
+  hg.dispose(); eq(g.style.zIndex, ""); assert(!floatingWindowStack().includes("t-guest"), "出栈");
+  ha.dispose();
 }));
 
 test("[float-window] 临时藏窗：说了留的留下、没说的藏、从不参与的不动；复原只放回被藏的", () => withEnv({}, () => {

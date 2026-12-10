@@ -63,6 +63,12 @@ export function dropAt(rows: readonly TreeRow[], dragged: number, at: {
 export function floatingTopFloor(): number;
 
 // @public
+export interface FloatingWindowGuest {
+    dispose(): void;
+    raise(): void;
+}
+
+// @public
 export interface FloatingWindowHandle {
     clamp(): void;
     close(): void;
@@ -85,6 +91,7 @@ export interface FloatingWindowHandle {
 export interface FloatingWindowsConfig {
     hiddenClass?: string | null;
     hudBottom?: () => number | null;
+    topFloor?: (() => number) | null;
     zBase?: number;
 }
 
@@ -170,6 +177,9 @@ export function isNoticeOpen(id: string): boolean;
 
 // @public (undocumented)
 export function isPopupOpen(el: HTMLElement | null): boolean;
+
+// @public
+export function joinFloatingWindowStack(el: HTMLElement, id: string): FloatingWindowGuest;
 
 // @public (undocumented)
 export function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): SelectField;

@@ -19,6 +19,8 @@ configureFloors({ toolbarBottom: () => topBar.getBoundingClientRect().bottom });
 ```ts
 import { configureFloatingWindows, registerFloatingWindow } from "@internal/workbench-elements";
 configureFloatingWindows({ hudBottom: () => hudRow.getBoundingClientRect().bottom });   // 一次；不配 = host-floors 的 floatingTop()
+// 0.5.1：顶地板整个由宿主给 = configureFloatingWindows({ topFloor: () => 0 })（0 = 整个视口都能拖到；给了它就不看安全区、24、hudBottom）
+// 0.5.1：别的库的窗和浮窗排同一个前后 = joinFloatingWindowStack(el, id)（按在它上面 = 置顶，库只写它的 z-index；打开时宿主叫 raise()）
 const win = registerFloatingWindow(el, {
   id: "layers", head: titleBar, onMove: (p) => remember(p),
   resize: { grip: null, min: { w: 200, h: 160 }, onResize: (s) => remember(s) },
