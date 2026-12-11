@@ -216,6 +216,27 @@ export declare function isPopupOpen(el: HTMLElement | null): boolean;
  *  库只管这一样：它的显隐、位置、大小、钳制照旧归它自己。同一个元素再加入 = 先拆旧的。0.5.1 加。 */
 export declare function joinFloatingWindowStack(el: HTMLElement, id: string): FloatingWindowGuest;
 
+/** 收养的菜单原地翻到的那一页（0.6.0，openMenuPage）：items + onPick 由库画；或 render 由宿主往 box 里自己画（行里要放别的控件时）。 */
+export declare interface MenuPage<Id extends string = string> {
+    /** 顶上「‹ 标题」那一行的字（纯文字，库转义）。 */
+    title: string;
+    items?: () => PopupMenuItem<Id>[];
+    /** 选了一项：缺省之后整个菜单关；返回 "keep" = 留在这一页并重画。 */
+    onPick?: (id: Id, item: PopupMenuItem<Id>) => void | "keep";
+    /** 宿主自己画这一页（每次翻进来调一次；box 是空的 div）。和 items 二选一。 */
+    render?: (box: HTMLElement) => void;
+    /** 「‹ 标题」的无障碍名前缀（缺 = 只读标题）。 */
+    backLabel?: string;
+}
+
+export declare interface MenuPageHandle {
+    /** 回上一页（菜单留着）。 */
+    back(): void;
+    /** 宿主自己画的那一页重画一遍（items 那种 = 重算项目表）。 */
+    refresh(): void;
+    readonly isOpen: boolean;
+}
+
 export declare function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): SelectField;
 
 /** 装进 host（一个会被这里清空、重画的元素）。 */
@@ -254,6 +275,11 @@ export declare interface NoticeOpts {
 
 /** 收养静态节点：显示 + 锚定 + 栈 + 外点关/Escape；关 = 加 hidden（节点留在 DOM，内容仍是 index.html 的）。 */
 export declare function openAdoptedPopup(el: HTMLElement, opts: AdoptedPopupOpts): PopupMenuHandle;
+
+/** 收养的菜单原地翻页（0.6.0）：el 必须是开着的弹层（openAdoptedPopup / openPopupMenu 开的）；没开着 = 什么也不做、返回关着的句柄。
+ *  翻页 = 原来的内容整个收进一个藏起来的格子（节点不删，事件和宿主的引用都还在），换上「‹ 标题」+ 这一页；回上一页 / 菜单关掉 = 原样换回。
+ *  已经在一页里再翻 = 先回上一页再翻（只一层）。 */
+export declare function openMenuPage<Id extends string>(el: HTMLElement, pg: MenuPage<Id>): MenuPageHandle;
 
 export declare function openPanelShell<Tab extends string>(opts: PanelShellOpts<Tab>): PanelShell<Tab>;
 
@@ -318,6 +344,8 @@ export declare interface PopupAnchorOpts {
     align?: "left" | "right";
     offsetY?: number;
     belowToolbars?: boolean;
+    /** 摆在锚的哪边（0.6.0）：缺省 below；beside = 贴在锚右边、顶和锚对齐，右边放不下摆左边（旁边另开一层的子菜单用）。 */
+    side?: "below" | "beside";
     edgeMargin?: number;
     /** z band：现建默认 menu；收养默认 "css"（保留节点自己的 CSS z）。菜单内再弹 = popover；sheet(modal) 内 = modal。 */
     band?: PopupBand | "css";
@@ -347,6 +375,8 @@ export declare interface PopupMenuItem<Id extends string = string> {
     checked?: boolean;
     separatorBefore?: boolean;
     header?: boolean;
+    /** 子菜单（0.6.0）：这一行 = 名字 + ›，点开下一级（怎么开看 PopupMenuOpts.submenu）；只一层，子项的 children 不看。选了子项 = onPick(子项的 id, 子项)。 */
+    children?: PopupMenuItem<Id>[];
 }
 
 export declare interface PopupMenuOpts<Id extends string = string> extends PopupAnchorOpts {
@@ -354,6 +384,10 @@ export declare interface PopupMenuOpts<Id extends string = string> extends Popup
     /** 返回 "keep" = 选了但菜单不关（随后请 refresh）。 */
     onPick: (id: Id, item: PopupMenuItem<Id>) => void | "keep";
     variant?: PopupVariant;
+    /** 带 children 的项怎么开（0.6.0）：缺省 in-place。 */
+    submenu?: SubmenuMode;
+    /** 原地展开时「‹ 名字」那一行的无障碍名前缀（库里不带默认文字；缺 = 只读名字）。 */
+    backLabel?: string;
 }
 
 export declare type PopupVariant = "list" | "compact";
@@ -365,6 +399,8 @@ declare interface PositionOpts {
     edgeMargin?: number;
     belowToolbars?: boolean;
     clampViewport?: boolean;
+    /** 0.6.0：beside = 贴锚右边、顶和锚对齐（子菜单第一项和这一行对齐，减 6 px 内边距），右边放不下摆左边；align / offsetY 不看。 */
+    side?: "below" | "beside";
 }
 
 export declare function positionPopup(popupEl: HTMLElement | null, opts?: PositionOpts): void;
@@ -453,6 +489,9 @@ export declare interface SettingRowOpts {
 }
 
 export declare function showNotice(opts: NoticeOpts): NoticeHandle;
+
+/** 子菜单怎么开（0.6.0）：in-place = 原地换成下一级、顶上「‹ 名字」返回（手机 / iPad）；beside = 这一行旁边另开一层（桌面、鼠标）。 */
+export declare type SubmenuMode = "in-place" | "beside";
 
 /** i 那一行的子孙到哪为止（不含）。 */
 export declare function subtreeEnd(rows: readonly TreeRow[], i: number): number;

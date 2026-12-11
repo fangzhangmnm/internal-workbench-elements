@@ -181,6 +181,24 @@ export function isPopupOpen(el: HTMLElement | null): boolean;
 // @public
 export function joinFloatingWindowStack(el: HTMLElement, id: string): FloatingWindowGuest;
 
+// @public
+export interface MenuPage<Id extends string = string> {
+    backLabel?: string;
+    // (undocumented)
+    items?: () => PopupMenuItem<Id>[];
+    onPick?: (id: Id, item: PopupMenuItem<Id>) => void | "keep";
+    render?: (box: HTMLElement) => void;
+    title: string;
+}
+
+// @public (undocumented)
+export interface MenuPageHandle {
+    back(): void;
+    // (undocumented)
+    readonly isOpen: boolean;
+    refresh(): void;
+}
+
 // @public (undocumented)
 export function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): SelectField;
 
@@ -243,6 +261,9 @@ export interface NoticeOpts {
 
 // @public
 export function openAdoptedPopup(el: HTMLElement, opts: AdoptedPopupOpts): PopupMenuHandle;
+
+// @public
+export function openMenuPage<Id extends string>(el: HTMLElement, pg: MenuPage<Id>): MenuPageHandle;
 
 // @public (undocumented)
 export function openPanelShell<Tab extends string>(opts: PanelShellOpts<Tab>): PanelShell<Tab>;
@@ -309,6 +330,7 @@ export interface PopupAnchorOpts {
     offsetY?: number;
     // (undocumented)
     onClose?: () => void;
+    side?: "below" | "beside";
     // (undocumented)
     swallowOutsideTap?: boolean;
 }
@@ -333,6 +355,7 @@ export interface PopupMenuHandle {
 export interface PopupMenuItem<Id extends string = string> {
     // (undocumented)
     checked?: boolean;
+    children?: PopupMenuItem<Id>[];
     // (undocumented)
     danger?: boolean;
     // (undocumented)
@@ -353,9 +376,11 @@ export interface PopupMenuItem<Id extends string = string> {
 
 // @public (undocumented)
 export interface PopupMenuOpts<Id extends string = string> extends PopupAnchorOpts {
+    backLabel?: string;
     // (undocumented)
     items: () => PopupMenuItem<Id>[];
     onPick: (id: Id, item: PopupMenuItem<Id>) => void | "keep";
+    submenu?: SubmenuMode;
     // (undocumented)
     variant?: PopupVariant;
 }
@@ -459,6 +484,9 @@ export interface SettingRowOpts {
 
 // @public (undocumented)
 export function showNotice(opts: NoticeOpts): NoticeHandle;
+
+// @public
+export type SubmenuMode = "in-place" | "beside";
 
 // @public
 export function subtreeEnd(rows: readonly TreeRow[], i: number): number;

@@ -27,6 +27,8 @@ interface PositionOpts {
   edgeMargin?: number;     // 无 anchor 时离视口边的距离（默认 8）
   belowToolbars?: boolean; // 让到所有可见顶栏条以下（fx 选单 / 滤镜面板）
   clampViewport?: boolean; // 夹进视口底，不溢出（默认 true；popup 须已可见才量得到高）
+  /** 0.6.0：beside = 贴锚右边、顶和锚对齐（子菜单第一项和这一行对齐，减 6 px 内边距），右边放不下摆左边；align / offsetY 不看。 */
+  side?: "below" | "beside";
 }
 
 // 唯一定位核心。所有按钮锚定 / 边钉的 popup 都走它。
@@ -42,7 +44,14 @@ export function positionPopup(popupEl: HTMLElement | null, opts: PositionOpts = 
   // 横向：先按 align 求名义位置，再夹进视口左右缘（v0.5.15——紧凑图标菜单锚偏边缘的槽按钮时曾溢出；
   //   与纵向同一条纪律：坐标只此一处算。popup 隐藏时量不到宽 → 跳过夹，与纵向旧行为一致）。
   const w = popupEl.offsetWidth || 0;
-  if (anchor) {
+  if (anchor && opts.side === "beside") {
+    const r = anchor.getBoundingClientRect();
+    top = r.top - 6;
+    let left = r.right + 2;
+    if (w && left + w > window.innerWidth - edgeMargin) left = r.left - 2 - w;   // 右边放不下 → 摆左边
+    if (w) left = Math.max(edgeMargin, Math.min(left, window.innerWidth - w - edgeMargin));
+    popupEl.style.left = left + "px"; popupEl.style.right = "auto";
+  } else if (anchor) {
     const r = anchor.getBoundingClientRect();
     top = r.bottom + offsetY;
     if (align === "right") {

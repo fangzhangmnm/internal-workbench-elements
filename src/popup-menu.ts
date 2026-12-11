@@ -23,6 +23,12 @@
 // 形态：list（.menu-item 行，带前缀图标，与汉堡菜单同款）/ compact（药丸行，主题/语言下拉旧观感）。
 // 图标 = sprite id（<use>，菜单在 light DOM 所以直接引用得到）。
 // 二段确认之类「选了但别关」：onPick 返回 "keep"，随后 handle.refresh() 重绘（items 是函数，开/刷新时现算）。
+//
+// 子菜单（0.6.0，2026-12-11 Claude Opus 5.5；user 12-11 批：「我们确实是手机和ipad」→ 原地展开；三维的旁边另开一层也收进来，参数选）：
+//   · 现建菜单：一项带 children = 这一行「名字 ›」，只一层。submenu: "in-place"（缺省）= 点进去整个菜单换成下一级，顶上「‹ 名字」回上一级；
+//     "beside" = 在这一行旁边另开一层（先往右、放不下往左；鼠标悬停也开；来历 = 三维 src/app/ui/popup-menu.ts + choice-layer.ts 10-27 那份）。
+//   · 收养的静态菜单：openMenuPage(el, page) = 把开着的菜单原地翻到下一页（顶上「‹ 标题」），内容给项目表或宿主自己画；回上一页 / 菜单关掉 = 原样换回。
+//   · 原地展开时 Esc 先回上一级，再按一下才关。父菜单关掉 = 从它里面开出来的子菜单一起关。
 
 import { noteOutsideTap } from "./outside-tap.ts";
 import { positionPopup } from "./anchored-popup.ts";
@@ -41,7 +47,12 @@ export interface PopupMenuItem<Id extends string = string> {
   checked?: boolean;        // 单选态（compact 用 aria-pressed；list 用 aria-checked）
   separatorBefore?: boolean;
   header?: boolean;         // 分组标题行（不可点；select-field 的 optgroup）
+  /** 子菜单（0.6.0）：这一行 = 名字 + ›，点开下一级（怎么开看 PopupMenuOpts.submenu）；只一层，子项的 children 不看。选了子项 = onPick(子项的 id, 子项)。 */
+  children?: PopupMenuItem<Id>[];
 }
+
+/** 子菜单怎么开（0.6.0）：in-place = 原地换成下一级、顶上「‹ 名字」返回（手机 / iPad）；beside = 这一行旁边另开一层（桌面、鼠标）。 */
+export type SubmenuMode = "in-place" | "beside";
 
 /** 现建 / 收养共用的锚定与关闭选项。 */
 export interface PopupAnchorOpts {
@@ -49,6 +60,8 @@ export interface PopupAnchorOpts {
   align?: "left" | "right";          // 默认 right（对齐锚右缘）
   offsetY?: number;                  // 默认 4
   belowToolbars?: boolean;           // 让到所有可见顶栏条以下（调整 popup）
+  /** 摆在锚的哪边（0.6.0）：缺省 below；beside = 贴在锚右边、顶和锚对齐，右边放不下摆左边（旁边另开一层的子菜单用）。 */
+  side?: "below" | "beside";
   edgeMargin?: number;
   /** z band：现建默认 menu；收养默认 "css"（保留节点自己的 CSS z）。菜单内再弹 = popover；sheet(modal) 内 = modal。 */
   band?: PopupBand | "css";
@@ -62,6 +75,31 @@ export interface PopupMenuOpts<Id extends string = string> extends PopupAnchorOp
   /** 返回 "keep" = 选了但菜单不关（随后请 refresh）。 */
   onPick: (id: Id, item: PopupMenuItem<Id>) => void | "keep";
   variant?: PopupVariant;            // 默认 list
+  /** 带 children 的项怎么开（0.6.0）：缺省 in-place。 */
+  submenu?: SubmenuMode;
+  /** 原地展开时「‹ 名字」那一行的无障碍名前缀（库里不带默认文字；缺 = 只读名字）。 */
+  backLabel?: string;
+}
+
+/** 收养的菜单原地翻到的那一页（0.6.0，openMenuPage）：items + onPick 由库画；或 render 由宿主往 box 里自己画（行里要放别的控件时）。 */
+export interface MenuPage<Id extends string = string> {
+  /** 顶上「‹ 标题」那一行的字（纯文字，库转义）。 */
+  title: string;
+  items?: () => PopupMenuItem<Id>[];
+  /** 选了一项：缺省之后整个菜单关；返回 "keep" = 留在这一页并重画。 */
+  onPick?: (id: Id, item: PopupMenuItem<Id>) => void | "keep";
+  /** 宿主自己画这一页（每次翻进来调一次；box 是空的 div）。和 items 二选一。 */
+  render?: (box: HTMLElement) => void;
+  /** 「‹ 标题」的无障碍名前缀（缺 = 只读标题）。 */
+  backLabel?: string;
+}
+
+export interface MenuPageHandle {
+  /** 回上一页（菜单留着）。 */
+  back(): void;
+  /** 宿主自己画的那一页重画一遍（items 那种 = 重算项目表）。 */
+  refresh(): void;
+  readonly isOpen: boolean;
 }
 
 export interface AdoptedPopupOpts extends PopupAnchorOpts {
@@ -115,12 +153,23 @@ export function openPopupMenu<Id extends string>(opts: PopupMenuOpts<Id>): Popup
   el.className = (variant === "compact" ? "lasso-icon-menu lasso-icon-list " : "menu-panel ")
     + `popup-menu popup-menu--${variant}` + (band === "css" ? "" : ` band-${band}`);
   el.setAttribute("role", "menu");
+  const mode: SubmenuMode = opts.submenu ?? "in-place";
+  let page: Id | null = null;   // 原地展开：现在在哪一项的下一级（null = 顶层）
+  let beside: PopupMenuHandle | null = null;   // 旁边另开的那一层
+  const pageParent = (): PopupMenuItem<Id> | undefined => (page == null ? undefined : opts.items().find((it) => it.id === page && it.children));
+  const shown = (): PopupMenuItem<Id>[] => {
+    const parent = pageParent();
+    if (page != null && !parent) page = null;   // 那一项没了（items 现算）= 回顶层
+    return (parent ? parent.children! : opts.items()).filter((it) => !it.hidden);
+  };
   const render = () => {
-    const items = opts.items().filter((it) => !it.hidden);
+    const parent = pageParent();
+    const items = shown();
     // 2026-09-09：compact 变体也画 icon（原只 list 画——select-field / 上下文条「…」传的图标一直被静默丢掉；
     //   .lasso-icon-list 的皮本就是「竖排 图标+简短解说」v0.5.17）。有任一项带图标 → 无图标项占 18px 空位对齐。
     const anyIcon = items.some((it) => !!it.icon);
     let html = "";
+    if (parent) html += backRowHtml(parent.label, opts.backLabel, anyIcon || !!parent.icon);
     for (const it of items) {
       if (it.separatorBefore) html += `<hr class="popup-menu-sep">`;
       if (it.header) { html += `<div class="popup-menu-group">${escapeHtml(it.label)}</div>`; continue; }
@@ -134,10 +183,24 @@ export function openPopupMenu<Id extends string>(opts: PopupMenuOpts<Id>): Popup
       const icon = anyIcon
         ? (it.icon ? iconHtml(it.icon) : `<span class="menu-item-icon-blank"></span>`)
         : "";
-      html += `<button type="button" class="${cls}" role="${role}" data-id="${escapeHtml(it.id)}"${checkAttr}${it.disabled ? " disabled" : ""}>`
-        + icon + `<span class="menu-item-label">${escapeHtml(it.label)}</span></button>`;
+      const kids = !parent && it.children ? it.children.filter((k) => !k.hidden) : null;
+      const subAttr = kids ? ` aria-haspopup="menu" data-sub="1"` : "";
+      const subMark = kids ? `<span class="popup-menu-sub-mark" aria-hidden="true">›</span>` : "";
+      const off = it.disabled || (kids && !kids.length);
+      html += `<button type="button" class="${cls}${kids ? " popup-menu-sub" : ""}" role="${role}" data-id="${escapeHtml(it.id)}"${checkAttr}${subAttr}${off ? " disabled" : ""}>`
+        + icon + `<span class="menu-item-label">${escapeHtml(it.label)}</span>${subMark}</button>`;
     }
     el.innerHTML = html;
+  };
+  const openBeside = (row: HTMLElement, it: PopupMenuItem<Id>) => {
+    if (beside?.isOpen && beside.anchor === row) return;
+    beside?.close();
+    beside = openPopupMenu<Id>({
+      anchor: row, side: "beside", band: band === "css" ? "popover" : (band === "modal" ? "modal" : "popover"),
+      variant, ariaLabel: it.label,
+      items: () => (opts.items().find((x) => x.id === it.id)?.children ?? []).map((k) => ({ ...k, children: undefined })),
+      onPick: (id, kid) => { const r = opts.onPick(id, kid); if (r !== "keep") handle.close(); return r; },
+    });
   };
   render();
   document.body.appendChild(el);
@@ -145,14 +208,33 @@ export function openPopupMenu<Id extends string>(opts: PopupMenuOpts<Id>): Popup
     reposition: true,
     onRefresh: render,
     onClosed: () => el.remove(),
+    onEscape: () => { if (page == null) return false; page = null; handle.refresh(); focusFirst(el); return true; },
   });
+  if (mode === "beside") {
+    // 鼠标悬停也开（桌面子菜单的习惯）；悬停到别的普通行 = 收起旁边那层
+    el.addEventListener("pointerover", (e) => {
+      if ((e as PointerEvent).pointerType !== "mouse") return;
+      const b = (e.target as Element).closest("[data-id]") as HTMLButtonElement | null;
+      if (!b) return;
+      const item = shown().find((it) => it.id === b.dataset.id);
+      if (item?.children && !b.disabled) openBeside(b, item);
+      else if (beside?.isOpen && beside.anchor !== b) { beside.close(); beside = null; }
+    });
+  }
   el.addEventListener("click", (e) => {
-    const b = (e.target as Element).closest("[data-id]") as HTMLButtonElement | null;
+    const t = e.target as Element;
+    if (t.closest("[data-back]")) { e.stopPropagation(); page = null; handle.refresh(); focusFirst(el); return; }
+    const b = t.closest("[data-id]") as HTMLButtonElement | null;
     if (!b || b.disabled) return;
     e.stopPropagation();
     const id = b.dataset.id as Id;
-    const item = opts.items().find((it) => it.id === id);
+    const item = shown().find((it) => it.id === id);
     if (!item) return;
+    if (page == null && item.children) {
+      if (mode === "beside") openBeside(b, item);
+      else { page = id; handle.refresh(); focusFirst(el); }
+      return;
+    }
     const r = opts.onPick(id, item);
     if (r === "keep") { if (handle.isOpen) handle.refresh(); return; }
     handle.close();
@@ -174,7 +256,82 @@ export function openAdoptedPopup(el: HTMLElement, opts: AdoptedPopupOpts): Popup
   });
 }
 
-interface MountHooks { reposition: boolean; onRefresh?: () => void; onClosed: () => void }
+/** 收养的菜单原地翻页（0.6.0）：el 必须是开着的弹层（openAdoptedPopup / openPopupMenu 开的）；没开着 = 什么也不做、返回关着的句柄。
+ *  翻页 = 原来的内容整个收进一个藏起来的格子（节点不删，事件和宿主的引用都还在），换上「‹ 标题」+ 这一页；回上一页 / 菜单关掉 = 原样换回。
+ *  已经在一页里再翻 = 先回上一页再翻（只一层）。 */
+export function openMenuPage<Id extends string>(el: HTMLElement, pg: MenuPage<Id>): MenuPageHandle {
+  const h = _open.find((x) => x.el === el);
+  if (!h) return { back() {}, refresh() {}, get isOpen() { return false; } };
+  _pages.get(h)?.back();
+  const stash = document.createElement("div");
+  stash.className = "popup-menu-stash";
+  stash.hidden = true;
+  while (el.firstChild) stash.appendChild(el.firstChild);
+  const view = document.createElement("div");
+  view.className = "popup-menu-page";
+  el.append(stash, view);
+  let open = true;
+  const items = () => (pg.items ? pg.items().filter((it) => !it.hidden) : []);
+  const draw = () => {
+    if (!open) return;
+    view.innerHTML = backRowHtml(pg.title, pg.backLabel, false);
+    const box = document.createElement("div");
+    box.className = "popup-menu-page-body";
+    view.appendChild(box);
+    if (pg.render) { pg.render(box); return; }
+    const list = items();
+    const anyIcon = list.some((it) => !!it.icon);
+    let html = "";
+    for (const it of list) {
+      if (it.separatorBefore) html += `<hr class="popup-menu-sep">`;
+      if (it.header) { html += `<div class="popup-menu-group">${escapeHtml(it.label)}</div>`; continue; }
+      const icon = anyIcon ? (it.icon ? iconHtml(it.icon) : `<span class="menu-item-icon-blank"></span>`) : "";
+      html += `<button type="button" class="menu-item popup-menu-item${anyIcon ? " menu-item-with-icon" : ""}${it.danger ? " danger" : ""}" role="menuitem" data-id="${escapeHtml(it.id)}"${it.disabled ? " disabled" : ""}>`
+        + icon + `<span class="menu-item-label">${escapeHtml(it.label)}</span></button>`;
+    }
+    box.innerHTML = html;
+  };
+  const back = () => {
+    if (!open) return;
+    open = false;
+    _pages.delete(h);
+    view.remove();
+    while (stash.firstChild) el.insertBefore(stash.firstChild, stash);
+    stash.remove();
+    if (h.isOpen) h.refresh();
+  };
+  view.addEventListener("click", (e) => {
+    const t = e.target as Element;
+    if (t.closest("[data-back]")) { e.stopPropagation(); back(); focusFirst(el); return; }
+    if (pg.render) return;   // 宿主自己画的：点了什么归宿主
+    const b = t.closest("[data-id]") as HTMLButtonElement | null;
+    if (!b || b.disabled) return;
+    e.stopPropagation();
+    const item = items().find((it) => it.id === b.dataset.id);
+    if (!item) return;
+    const r = pg.onPick?.(item.id, item);
+    if (r === "keep") { draw(); return; }
+    h.close();
+  });
+  const ph: MenuPageHandle = { back, refresh: () => { draw(); if (h.isOpen) h.refresh(); }, get isOpen() { return open; } };
+  _pages.set(h, ph);
+  draw();
+  h.refresh();
+  focusFirst(el);
+  return ph;
+}
+const _pages = new Map<PopupMenuHandle, MenuPageHandle>();
+
+function backRowHtml(title: string, prefix: string | undefined, withIconGap: boolean): string {
+  const aria = prefix ? ` aria-label="${escapeHtml(prefix + " " + title)}"` : "";
+  return `<button type="button" class="menu-item popup-menu-back${withIconGap ? " menu-item-with-icon" : ""}" data-back="1"${aria}>`
+    + `<span class="popup-menu-back-mark" aria-hidden="true">‹</span><span class="menu-item-label">${escapeHtml(title)}</span></button>`;
+}
+function focusFirst(el: HTMLElement): void {
+  try { (el.querySelector("button:not([disabled])") as HTMLButtonElement | null)?.focus({ preventScroll: true }); } catch { /* 假 DOM */ }
+}
+
+interface MountHooks { reposition: boolean; onRefresh?: () => void; onClosed: () => void; /** Esc：返回 true = 收下了（回上一级），不关。 */ onEscape?: () => boolean }
 
 function _mount(el: HTMLElement, opts: PopupAnchorOpts, hooks: MountHooks): PopupMenuHandle {
   // 栈纪律：关掉所有「不包含新锚」的旧菜单（父菜单留着；同级换菜单）。
@@ -185,7 +342,7 @@ function _mount(el: HTMLElement, opts: PopupAnchorOpts, hooks: MountHooks): Popu
     if (!hooks.reposition) return;
     positionPopup(el, {
       anchor: opts.anchor, align: opts.align ?? "right", offsetY: opts.offsetY ?? 4,
-      belowToolbars: opts.belowToolbars, edgeMargin: opts.edgeMargin, clampViewport: true,
+      belowToolbars: opts.belowToolbars, edgeMargin: opts.edgeMargin, clampViewport: true, side: opts.side,
     });
   };
   const onDocPointerDown = (e: PointerEvent) => {
@@ -200,7 +357,13 @@ function _mount(el: HTMLElement, opts: PopupAnchorOpts, hooks: MountHooks): Popu
   };
   const onKey = (e: KeyboardEvent) => {
     if (currentPopupMenu() !== handle) return;   // 只有最上层响应键盘
-    if (e.key === "Escape") { e.preventDefault(); handle.close(); return; }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      const pg = _pages.get(handle);
+      if (pg) { pg.back(); focusFirst(el); return; }   // 收养的菜单翻在下一页：先回上一页
+      if (hooks.onEscape?.()) return;                    // 现建菜单原地展开着：先回上一级
+      handle.close(); return;
+    }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       const btns = [...el.querySelectorAll<HTMLButtonElement>("button:not([disabled])")];
       if (!btns.length) return;
@@ -226,6 +389,9 @@ function _mount(el: HTMLElement, opts: PopupAnchorOpts, hooks: MountHooks): Popu
     close() {
       if (!open) return;
       open = false;
+      // 从这个弹层里开出来的子弹层（锚在本弹层里）一起关（0.6.0：旁边另开的子菜单不许在父菜单关掉后留在半空）
+      for (const c of [..._open]) if (c !== handle && el.contains(c.anchor)) c.close();
+      _pages.get(handle)?.back();   // 收养的菜单翻在下一页 = 换回原样再关（下次打开从第一页开始）
       document.removeEventListener("pointerdown", onDocPointerDown, true);
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("scroll", onScroll, true);

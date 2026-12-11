@@ -3,14 +3,16 @@
 // 0.2.0（2026-11-11，Claude Opus 5.5；CatsUp 施工单十七 / 家族周账 F-253）加第五件：浮窗的壳 float-window（WeebPaint → CatsUp 的 floating-window + panel-gizmo 搬进来，加可选的壳零件）。
 // 0.3.0（2026-11-12，Claude Opus 5.5；MoonSinger 施工单 7-T，user「当然要抽库…可以跳一个小版本」）加第六件：下拉标准件 select-field（WeebPaint 的搬进来，摘掉 Vue 的包装和画画软件自己的小三角图标）。
 // 0.4.0（2026-11-12，Claude Opus 5.5；MoonSinger 施工单 13-0 / 13-3）加第七、八、九件：页签条 tab-strip、面板外壳 panel-shell、一项一行 setting-row（设置 / 页面设置 / 这首歌三处共用）。
+// 0.6.0（2026-12-11，Claude Opus 5.5；user 12-11 批）：弹出菜单加子菜单——项带 children（原地展开 / 旁边另开一层，参数选）+ 收养的菜单原地翻页 openMenuPage。
 // 宿主布局知识（顶栏下缘 / 浮窗顶地板）经 configureFloors 注入；sprite 归宿主，包只拼 <use>；CSS 见 src/workbench-elements.css，token 由宿主 :root 提供。
 export { configureFloors, floors, safeAreaTop, type HostFloors } from "./host-floors.ts";
 export { topToolbarBottom, positionPopup } from "./anchored-popup.ts";
 export { iconHtml, type IconName } from "./icon.ts";
 export {
   currentPopupMenu, closePopupMenu, closeAllPopupMenus, closePopupMenuOf, isPopupOpen,
-  togglePopupMenu, toggleAdoptedPopup, openPopupMenu, openAdoptedPopup,
+  togglePopupMenu, toggleAdoptedPopup, openPopupMenu, openAdoptedPopup, openMenuPage,
   type PopupBand, type PopupVariant, type PopupMenuItem, type PopupAnchorOpts, type PopupMenuOpts, type AdoptedPopupOpts, type PopupMenuHandle,
+  type SubmenuMode, type MenuPage, type MenuPageHandle,
 } from "./popup-menu.ts";
 export {
   relayoutNotices, showNotice, closeNotice, noticeCount, isNoticeOpen,

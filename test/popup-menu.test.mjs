@@ -66,3 +66,20 @@ test("[popup-menu] 点锚在父弹层里的子 popup → 父不关；点外面 �
   dispatch("document", "pointerdown", { composedPath: () => [elsewhere, globalThis.document.body], stopPropagation() {}, preventDefault() {} });
   assert(!hp.isOpen && !hc.isOpen && parentClosed === 1 && childClosed === 1, "点真正的外面：父子都关");
 });
+
+// 0.6.0（子菜单，2026-12-11 Claude Opus 5.5）：父弹层被代码关掉（选了一项 / 宿主 close）时，锚在它里面的子弹层（旁边另开的子菜单）一起关，不留在半空。
+test("[popup-menu] 父弹层 close() → 锚在它里面的子弹层一起关", async () => {
+  const { openMenuPage } = await import("../src/index.ts");
+  const anchor = node();
+  const parent = node();
+  const childAnchor = parent.adopt(node());
+  const child = node();
+  let childClosed = 0;
+  const hp = openAdoptedPopup(parent, { anchor, band: "css" });
+  const hc = openAdoptedPopup(child, { anchor: childAnchor, band: "css", onClose: () => childClosed++ });
+  await tick();
+  hp.close();
+  assert(!hc.isOpen && childClosed === 1 && child.classList.contains("hidden"), "★子弹层跟着关（以前留着）");
+  const pg = openMenuPage(node(), { title: "x", items: () => [] });
+  assert(!pg.isOpen, "对没开着的弹层翻页：什么也不做，返回关着的句柄");
+});

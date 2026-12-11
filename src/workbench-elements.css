@@ -43,6 +43,12 @@
 .menu-item-icon-blank { width: 18px; height: 18px; flex: none; }
 .menu-item-label { min-width: 0; }
 
+/* 子菜单（0.6.0）：带 children 的行尾巴一个 ›；原地展开 / 翻页时顶上「‹ 标题」一行，下面一条线隔开 */
+.popup-menu-sub-mark { margin-left: auto; padding-left: 12px; color: var(--ink-soft); font-size: 1.15em; line-height: 1; }
+.menu-item.popup-menu-back { justify-content: flex-start; gap: 8px; font-weight: 600; border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; margin-bottom: 4px; }
+.popup-menu-back-mark { color: var(--ink-soft); font-size: 1.25em; line-height: 1; width: 18px; text-align: center; flex: none; }
+.popup-menu-stash[hidden] { display: none !important; }
+
 /* ── popup-menu · compact 变体（.lasso-icon-menu.lasso-icon-list 皮 + .lasso-tool-btn 药丸行） ── */
 .lasso-icon-menu {
   position: fixed; display: flex; gap: 2px; padding: 4px;
