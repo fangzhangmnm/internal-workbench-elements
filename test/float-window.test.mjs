@@ -33,7 +33,7 @@ function node(tag = "div", init = {}) {
 
 const {
   registerFloatingWindow, configureFloatingWindows, floatingTopFloor, computeTopFloor, raiseFloatingWindow, joinFloatingWindowStack,
-  suppressFloatingForTransient, restoreFloatingAfterTransient, floatingWindowStack,
+  floatingWindowStack,
 } = await import("../src/index.ts");
 const { isKnobDrag, SHELL_KNOB_DRAG_PX, SHELL_IDLE_MS } = await import("../src/float-window.ts");
 
@@ -130,19 +130,6 @@ test("[float-window] 0.5.1 只排前后的成员：按在它上面 = 置顶、�
   g.style.top = "-500px"; g.hidden = false; ha.clamp(); eq(g.style.top, "-500px", "库不钳它");
   hg.dispose(); eq(g.style.zIndex, ""); assert(!floatingWindowStack().includes("t-guest"), "出栈");
   ha.dispose();
-}));
-
-test("[float-window] 临时藏窗：说了留的留下、没说的藏、从不参与的不动；复原只放回被藏的", () => withEnv({}, () => {
-  const keep = node("div", { w: 10, h: 10 }), go = node("div", { w: 10, h: 10 }), never = node("div", { w: 10, h: 10 });
-  const hk = registerFloatingWindow(keep, { id: "t-keep", transient: { keepDuring: ["crop"] } });
-  const hg = registerFloatingWindow(go, { id: "t-go", transient: { keepDuring: [] } });
-  const hn = registerFloatingWindow(never, { id: "t-never" });
-  hk.open(); hg.open(); hn.open();
-  suppressFloatingForTransient("crop");
-  eq(keep.hidden, false); eq(go.hidden, true); eq(never.hidden, false);
-  restoreFloatingAfterTransient();
-  eq(go.hidden, false);
-  hk.dispose(); hg.dispose(); hn.dispose();
 }));
 
 test("[float-window] 壳 · 左上圆钮：动不到 4 px = 点 = 收起 / 恢复（宽高留着、回声给宿主）；动过 = 挪窗、不收", () => withEnv({}, () => {

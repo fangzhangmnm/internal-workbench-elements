@@ -213,7 +213,7 @@ export declare interface FloatingWindowHandle {
     close(): void;
     /** 开着就关、关着就开（force 给了 = 照它）；返回现在开没开。 */
     toggle(force?: boolean): boolean;
-    /** 现在开着没有（临时藏着 = 没开）。 */
+    /** 现在开着没有。 */
     isOpen(): boolean;
     /** 置顶。 */
     raise(): void;
@@ -309,11 +309,7 @@ export declare interface FloatingWindowSpec {
             h: number;
         }) => void;
     };
-    /** 宿主进「临时藏窗」的模式时这扇窗的去留（见 suppressFloatingForTransient）。keepDuring = 这些模式里留着；模式的名字是宿主自己起的字符串，库只拿来比相等。不给 = 从不被临时藏。 */
-    transient?: {
-        keepDuring: string[];
-    };
-    /** open / close 的回声（钮的按下态这类）。临时藏 / 复原不叫它。不给 = 不报。 */
+    /** open / close 的回声（钮的按下态这类）。不给 = 不报。 */
     onOpenChange?: (open: boolean) => void;
     /** 视口变了（旋转 / 拉窗 / 宿主调 clampAllFloatingWindows）、库重钳完之后叫，带现在的顶地板——给自己再钳一遍里面东西的组件用。不给 = 不叫。 */
     onViewport?: (floor: number) => void;
@@ -581,9 +577,6 @@ export declare function registerFloatingWindow(el: HTMLElement, spec: FloatingWi
 /** 模态/gate 开合后调（C3 sheet 模块的开合路径）；也可在任何布局变化后调。 */
 export declare function relayoutNotices(): void;
 
-/** 出那个模式：只把上一次 suppressFloatingForTransient 藏起来的窗放回来。 */
-export declare function restoreFloatingAfterTransient(): void;
-
 /** 指针的竖向位置 → 第几行、在那一行里的哪里（纯函数）。y = 相对列表顶的像素；越过最后一行 = 最后一行的底。 */
 export declare function rowAtY(y: number, rowHeight: number, count: number): {
     row: number;
@@ -664,9 +657,6 @@ export declare type SubmenuMode = "in-place" | "beside";
 
 /** i 那一行的子孙到哪为止（不含）。 */
 export declare function subtreeEnd(rows: readonly TreeRow[], i: number): number;
-
-/** 宿主进一个「临时藏窗」的模式（画画仓的变形 / 裁切这类）：开着的、给了 spec.transient、keepDuring 里没有这个模式的窗先藏起来（不叫 onOpenChange）。连着调 = 先复原再按新模式藏。 */
-export declare function suppressFloatingForTransient(mode: string): void;
 
 export declare interface TabSpec<Id extends string = string> {
     id: Id;

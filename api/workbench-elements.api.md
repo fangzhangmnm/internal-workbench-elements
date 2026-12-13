@@ -320,9 +320,6 @@ export interface FloatingWindowSpec {
         }) => void;
     };
     shell?: FloatingWindowShell;
-    transient?: {
-        keepDuring: string[];
-    };
 }
 
 // @public
@@ -617,9 +614,6 @@ export function registerFloatingWindow(el: HTMLElement, spec: FloatingWindowSpec
 export function relayoutNotices(): void;
 
 // @public
-export function restoreFloatingAfterTransient(): void;
-
-// @public
 export function rowAtY(y: number, rowHeight: number, count: number): {
     row: number;
     fy: number;
@@ -707,9 +701,6 @@ export type SubmenuMode = "in-place" | "beside";
 
 // @public
 export function subtreeEnd(rows: readonly TreeRow[], i: number): number;
-
-// @public
-export function suppressFloatingForTransient(mode: string): void;
 
 // @public (undocumented)
 export interface TabSpec<Id extends string = string> {

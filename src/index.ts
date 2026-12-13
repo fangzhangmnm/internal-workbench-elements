@@ -20,7 +20,7 @@ export {
 } from "./notice.ts";
 export {
   configureFloatingWindows, registerFloatingWindow, floatingTopFloor, computeTopFloor, clampAllFloatingWindows,
-  raiseFloatingWindow, joinFloatingWindowStack, suppressFloatingForTransient, restoreFloatingAfterTransient, floatingWindowStack,
+  raiseFloatingWindow, joinFloatingWindowStack, floatingWindowStack,
   type FloatingWindowsConfig, type FloatingWindowSpec, type FloatingWindowHandle, type FloatingWindowGuest, type FloatingWindowShell, type PanelPos,
 } from "./float-window.ts";
 export { mountSelectField, createSelectField, selectMenuItems, type SelectItem, type SelectFace, type SelectFieldOpts, type SelectField } from "./select-field.ts";

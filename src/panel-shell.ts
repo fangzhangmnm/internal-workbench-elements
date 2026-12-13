@@ -17,7 +17,7 @@
 //   · 转义：title、钮上的字 = 纯文字（库用 textContent 写）；content 是宿主建好的节点（里面的 HTML 宿主自己负责）。
 // 和库里已有几件怎么配合（壳自己做什么、留给宿主什么）：
 //   · 提示条（notice）：壳不碰。提示条的层级本来在 --z-notice（宿主的 band 表里它在 modal 上面还是下面由宿主定），要不要重排归宿主。
-//   · 浮窗（float-window）：壳不藏浮窗。要临时藏起来（suppressFloatingForTransient）归宿主。
+//   · 浮窗（float-window）：壳不藏浮窗。要临时藏起来归宿主（宿主自己拨每扇窗的开关）。
 //   · 弹出菜单 / 下拉（popup-menu / select-field）：壳不关别人的弹层；开壳之前要不要先关菜单归宿主（多半已经关了）。Esc 的配合见上。
 import { createTabStrip, type TabStrip, type TabStripOpts } from "./tab-strip.ts";
 import { wasOutsideTap } from "./outside-tap.ts";

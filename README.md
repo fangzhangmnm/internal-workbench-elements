@@ -36,7 +36,7 @@ win.open(); win.restore({ left: 40, top: 80, width: 320 });
 ```
 
 - 组合不对就抛、不悄悄挑一个：`corner` 没给 `resize` / `corner` 和 `resize.grip` 都给 / `collapsible` 没有 `knob`。
-- 宿主两家的差别是参数：顶边地板量谁（`hudBottom`）；显隐用 `hidden` 属性还是类名（`hiddenClass`，画画仓 = `"hidden"`）；临时藏窗（`spec.transient` + `suppressFloatingForTransient / restoreFloatingAfterTransient`）；只改宽的窗（`resize.axis: "x"`）、自己落地尺寸的窗（`resize.getSize / apply`）。
+- 宿主两家的差别是参数：顶边地板量谁（`hudBottom`）；显隐用 `hidden` 属性还是类名（`hiddenClass`，画画仓 = `"hidden"`）；只改宽的窗（`resize.axis: "x"`）、自己落地尺寸的窗（`resize.getSize / apply`）。
 - 壳零件的样子在 `workbench-elements.css` 的 `.wbe-float-*`（数照 `@internal/reference-window` 0.4.3 起）。窗本身的底色 / 边框 / 圆角 / 显隐归宿主；token `--bg --ink --line`，圆钮底色可另给 `--wbe-float-dot-bg`。宿主自己的小钮（关、菜单）加类名 `wbe-float-part` 就跟着淡；收起时窗里除了圆钮全藏。
 - 视口用 `innerHeight` 不用 `visualViewport`（iOS 软键盘只改后者，跟着它钳会抖）；只有给了 `bottomFloor` 的窗跟 `visualViewport` 重钳。宿主布局变了（抽屉开合）可以调 `clampAllFloatingWindows()`。
 
@@ -86,7 +86,7 @@ f.dispose();
 | 下拉的层级 | 壳在 `--z-modal`，里面的下拉要 `band: "modal"` 才盖得住壳 | 宿主（建下拉时传） |
 | 开壳之前已经开着的菜单 | 壳不关别人的弹层 | 宿主 |
 | 提示条（notice） | 壳不碰；要不要重排归宿主 | 宿主 |
-| 浮窗（float-window） | 壳不藏；要临时藏（`suppressFloatingForTransient`）归宿主 | 宿主 |
+| 浮窗（float-window） | 壳不藏；要临时藏归宿主（宿主自己拨每扇窗的开关；0.7.1 起库里没有临时藏窗的口） | 宿主 |
 | 键盘 | 壳只在自己的根上听（不挂 document / window） | 壳 |
 
 ## 树形列表 `tree-list`、树的拖拽 `tree-drag`（0.5.0 起）

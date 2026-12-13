@@ -3,7 +3,10 @@
 // 来历：WeebPaint src/ui/floating-window.ts（created 2026-09-02 by Claude Fable 5.1，WeebPaint UI 纪元 C2）→ CatsUp src/app/ui/floating-window.ts（2026-10-30 搬入）→ 这里。
 //   搬，不重写：接口的名字和样子照原样；两家的差别变成参数——
 //   ① 顶边地板量的是谁：configureFloatingWindows({ hudBottom })（缺省 = host-floors 的 floatingTop）；② 显隐用 hidden 属性（缺省）还是一个类名（hiddenClass，画画仓 = "hidden"）；
-//   ③ 临时藏窗（画画仓的 transient 抑制）照搬成可选（spec.transient + suppress / restore 两个函数）；画画仓的 resize.axis / getSize / apply、onViewport 也照搬成可选。
+//   ③ 画画仓的 resize.axis / getSize / apply、onViewport 照搬成可选。
+//      画画仓的临时藏窗（spec.transient + suppress / restore 两个函数）0.2.0 照搬进来过，0.7.1 退掉了（user 2026-12-13：「界面零件库只知道开关」「库也一起修」）：
+//      库只有一个开关（open / close）。哪种模式下哪扇窗先藏起来是宿主的事——宿主记着每扇窗「要不要开着」，自己合成开关的值，再来拨这一个开关。
+//      退掉的那一组在开关之外又开了一种藏法：藏着时 isOpen() 答没开、藏着时叫 open() 把藏顶掉，宿主分不清一扇窗是人关的还是临时藏的。
 //   新加：④ 底边地板 spec.bottomFloor（底部抽屉、软键盘占掉的高度：拖 / 恢复 / 改大小 / 视口钳制都让出来，右下角不被盖住；不给 = 0，和以前一样）；
 //   ⑤ 能改大小的窗比能用的地方还大（浏览器窗口缩小了）= 先缩到放得下再挪（画画仓本来就这样，三维那份以前没有）；
 //   ⑥ 四样可选的壳零件 spec.shell（全不开 = 和以前一模一样；名字 = FloatingWindowShell）：样子和数照 @internal/reference-window 0.4.3 起的 reference-window.ts 抄（.move .knob / .bubble / .grip / .idle .away）：
@@ -116,9 +119,7 @@ export interface FloatingWindowSpec {
     /** 改完大小的回声（宿主记）。不给 = 不报。 */
     onResize?: (size: { w: number; h: number }) => void;
   };
-  /** 宿主进「临时藏窗」的模式时这扇窗的去留（见 suppressFloatingForTransient）。keepDuring = 这些模式里留着；模式的名字是宿主自己起的字符串，库只拿来比相等。不给 = 从不被临时藏。 */
-  transient?: { keepDuring: string[] };
-  /** open / close 的回声（钮的按下态这类）。临时藏 / 复原不叫它。不给 = 不报。 */
+  /** open / close 的回声（钮的按下态这类）。不给 = 不报。 */
   onOpenChange?: (open: boolean) => void;
   /** 视口变了（旋转 / 拉窗 / 宿主调 clampAllFloatingWindows）、库重钳完之后叫，带现在的顶地板——给自己再钳一遍里面东西的组件用。不给 = 不叫。 */
   onViewport?: (floor: number) => void;
@@ -142,7 +143,7 @@ export interface FloatingWindowHandle {
   close(): void;
   /** 开着就关、关着就开（force 给了 = 照它）；返回现在开没开。 */
   toggle(force?: boolean): boolean;
-  /** 现在开着没有（临时藏着 = 没开）。 */
+  /** 现在开着没有。 */
   isOpen(): boolean;
   /** 置顶。 */
   raise(): void;
@@ -158,8 +159,8 @@ export interface FloatingWindowHandle {
   dispose(): void;
 }
 
-interface Entry { el: HTMLElement; spec: FloatingWindowSpec; handle: FloatingWindowHandle; drag: GizmoHandle | null; resize: GizmoHandle | null; suppressed: boolean; onRaise: (e: Event) => void; offs: (() => void)[];
-  /** 只排前后的成员（joinFloatingWindowStack）：显隐、钳制、临时藏窗都不归库。 */
+interface Entry { el: HTMLElement; spec: FloatingWindowSpec; handle: FloatingWindowHandle; drag: GizmoHandle | null; resize: GizmoHandle | null; onRaise: (e: Event) => void; offs: (() => void)[];
+  /** 只排前后的成员（joinFloatingWindowStack）：显隐、钳制都不归库。 */
   guest?: boolean }
 
 const _stack: Entry[] = [];   // z 序：末位最高
@@ -223,7 +224,7 @@ export function isKnobDrag(dx: number, dy: number): boolean { return Math.hypot(
 /** 把一个宿主建好的元素登记成浮窗（先藏着；第一次 open 才置顶）。同一个元素再登记 = 先拆旧的。shell 的组合不对（见 FloatingWindowShell）= 抛。 */
 export function registerFloatingWindow(el: HTMLElement, spec: FloatingWindowSpec): FloatingWindowHandle {
   _stack.find((e) => e.el === el)?.handle.dispose();
-  const en: Entry = { el, spec, handle: null as unknown as FloatingWindowHandle, drag: null, resize: null, suppressed: false, onRaise: () => raise(en), offs: [] };
+  const en: Entry = { el, spec, handle: null as unknown as FloatingWindowHandle, drag: null, resize: null, onRaise: () => raise(en), offs: [] };
   const on = <K extends keyof HTMLElementEventMap>(t: HTMLElement, type: K, fn: (e: HTMLElementEventMap[K]) => void, opts?: AddEventListenerOptions): void => { t.addEventListener(type, fn as EventListener, opts); en.offs.push(() => t.removeEventListener(type, fn as EventListener, opts)); };
   // —— 壳零件 ——
   const shell = spec.shell;
@@ -294,8 +295,8 @@ export function registerFloatingWindow(el: HTMLElement, spec: FloatingWindowSpec
   const handle: FloatingWindowHandle = {
     el, id: spec.id,
     isOpen: () => !isHidden(el),
-    open() { setHidden(el, false); en.suppressed = false; raise(en); clampEntry(en); poke(); spec.onOpenChange?.(true); },   // 开窗的瞬间必须在视口里（不管坐标从哪条路来）
-    close() { setHidden(el, true); en.suppressed = false; spec.onOpenChange?.(false); },
+    open() { setHidden(el, false); raise(en); clampEntry(en); poke(); spec.onOpenChange?.(true); },   // 开窗的瞬间必须在视口里（不管坐标从哪条路来）
+    close() { setHidden(el, true); spec.onOpenChange?.(false); },
     toggle(force?: boolean) { const show = force ?? isHidden(el); if (show) handle.open(); else handle.close(); return show; },
     raise: () => raise(en),
     clamp: () => clampEntry(en),
@@ -350,7 +351,7 @@ export interface FloatingWindowGuest {
  *  库只管这一样：它的显隐、位置、大小、钳制照旧归它自己。同一个元素再加入 = 先拆旧的。0.5.1 加。 */
 export function joinFloatingWindowStack(el: HTMLElement, id: string): FloatingWindowGuest {
   _stack.find((e) => e.el === el)?.handle.dispose();
-  const en: Entry = { el, spec: { id }, handle: null as unknown as FloatingWindowHandle, drag: null, resize: null, suppressed: false, onRaise: () => raise(en), offs: [], guest: true };
+  const en: Entry = { el, spec: { id }, handle: null as unknown as FloatingWindowHandle, drag: null, resize: null, onRaise: () => raise(en), offs: [], guest: true };
   const dispose = (): void => {
     el.removeEventListener("pointerdown", en.onRaise, true);
     const i = _stack.indexOf(en); if (i >= 0) _stack.splice(i, 1);
@@ -368,20 +369,6 @@ export function floatingWindowOf(el: HTMLElement | null): FloatingWindowHandle |
 /** 按元素置顶（没注册过 / null = 不做）。 */
 export function raiseFloatingWindow(el: HTMLElement | null): void { floatingWindowOf(el)?.raise(); }
 
-// —— 临时藏窗（画画仓的 transient 抑制）：每扇窗自述去留，库记谁被藏了 ——
-/** 宿主进一个「临时藏窗」的模式（画画仓的变形 / 裁切这类）：开着的、给了 spec.transient、keepDuring 里没有这个模式的窗先藏起来（不叫 onOpenChange）。连着调 = 先复原再按新模式藏。 */
-export function suppressFloatingForTransient(mode: string): void {
-  restoreFloatingAfterTransient();   // 防套用：先复原再藏
-  for (const en of _stack) {
-    const t = en.spec.transient;
-    if (en.guest || !t || t.keepDuring.includes(mode) || isHidden(en.el)) continue;
-    setHidden(en.el, true); en.suppressed = true;
-  }
-}
-/** 出那个模式：只把上一次 suppressFloatingForTransient 藏起来的窗放回来。 */
-export function restoreFloatingAfterTransient(): void {
-  for (const en of _stack) { if (!en.suppressed) continue; setHidden(en.el, false); en.suppressed = false; }
-}
 
 /** 诊断 / 探针：现在注册着的窗的 id，按 z 从下往上。 */
 export function floatingWindowStack(): string[] { return _stack.map((e) => e.spec.id); }
