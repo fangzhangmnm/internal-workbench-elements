@@ -10,6 +10,16 @@ export interface AdoptedPopupOpts extends PopupAnchorOpts {
     position?: "anchor" | "css";
 }
 
+// @public (undocumented)
+export function attachDragValue(el: HTMLElement, opts: DragValueOpts): DragValueHandle;
+
+// @public (undocumented)
+export function attachInputSense<T>(input: HTMLInputElement, opts: {
+    search: (query: string) => InputSenseItem<T>[];
+    onPick: (item: InputSenseItem<T>) => void;
+    limit?: number;
+}): InputSenseHandle;
+
 // @public
 export function attachTreeDrag(list: HTMLElement, opts: TreeDragOpts): () => void;
 
@@ -28,6 +38,103 @@ export function closePopupMenu(): void;
 // @public
 export function closePopupMenuOf(el: HTMLElement | null): void;
 
+// @public (undocumented)
+export interface ColorCategory {
+    // (undocumented)
+    aliases: string[];
+    // (undocumented)
+    default_for: string[];
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    kind?: string;
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    multi_anchor?: boolean;
+    // (undocumented)
+    naming: boolean;
+    // (undocumented)
+    parent?: string | null;
+    // (undocumented)
+    suppress?: boolean;
+}
+
+// @public
+export interface ColorNameHit {
+    // (undocumented)
+    category?: string;
+    // (undocumented)
+    hex: string;
+    // (undocumented)
+    name: string;
+}
+
+// @public
+export interface ColorNames {
+    // (undocumented)
+    categoryLabel(id: string): string;
+    defaultCulture(lang: string): string;
+    nameIn(culture: string, r: number, g: number, b: number): string;
+    namingCategories(): {
+        id: string;
+        label: string;
+    }[];
+    parse(text: string): string | null;
+    parseInput(text: string): string | null;
+    search(query: string, limit?: number): ColorNameHit[];
+}
+
+// @public (undocumented)
+export interface ColorWheelHandle {
+    setColor(hex: string): void;
+    // (undocumented)
+    unmount(): void;
+}
+
+// @public
+export interface ColorWheelNames {
+    // (undocumented)
+    parseInput(text: string): string | null;
+    // (undocumented)
+    search(query: string): ColorNameHit[];
+}
+
+// @public (undocumented)
+export interface ColorWheelOpts {
+    getColor: () => string;
+    // (undocumented)
+    names?: ColorWheelNames;
+    onPick: (hex: string) => void;
+    onPickRequest?: () => void;
+    pickIcon?: string;
+    // (undocumented)
+    text: ColorWheelText;
+}
+
+// @public
+export interface ColorWheelText {
+    // (undocumented)
+    hex: string;
+    // (undocumented)
+    hue: string;
+    // (undocumented)
+    pick?: string;
+    // (undocumented)
+    svPad: string;
+}
+
+// @public
+export type ColorWordRow = [string, string, string, string?, number?];
+
+// @public
+export interface ColorWords {
+    // (undocumented)
+    categories: ColorCategory[];
+    // (undocumented)
+    words: ColorWordRow[];
+}
+
 // @public
 export function computeTopFloor(safeTop: number, hudBottom: number | null): number;
 
@@ -36,6 +143,9 @@ export function configureFloatingWindows(c: FloatingWindowsConfig): void;
 
 // @public (undocumented)
 export function configureFloors(f: Partial<HostFloors>): void;
+
+// @public
+export function createColorNames(data?: ColorWords | null): ColorNames;
 
 // @public
 export function createSelectField(opts: SelectFieldOpts & {
@@ -48,6 +158,70 @@ export function createTabStrip<Id extends string>(opts: TabStripOpts<Id>): TabSt
 
 // @public
 export function currentPopupMenu(): PopupMenuHandle | null;
+
+// @public (undocumented)
+export function dragBegin(ev: DragMoveEv, rect: DragRect, cur: {
+    x: number;
+    y: number;
+}): DragState;
+
+// @public (undocumented)
+export function dragMove(st: DragState, ev: DragMoveEv, rect: DragRect, fineGain: number): DragState;
+
+// @public (undocumented)
+export interface DragMoveEv {
+    // (undocumented)
+    clientX: number;
+    // (undocumented)
+    clientY: number;
+    // (undocumented)
+    shiftKey: boolean;
+}
+
+// @public (undocumented)
+export interface DragRect {
+    // (undocumented)
+    height: number;
+    // (undocumented)
+    left: number;
+    // (undocumented)
+    top: number;
+    // (undocumented)
+    width: number;
+}
+
+// @public (undocumented)
+export interface DragState {
+    // (undocumented)
+    lastPx: number;
+    // (undocumented)
+    lastPy: number;
+    // (undocumented)
+    mode: "abs" | "rel";
+    // (undocumented)
+    x: number;
+    // (undocumented)
+    y: number;
+}
+
+// @public (undocumented)
+export interface DragValueHandle {
+    // (undocumented)
+    dispose(): void;
+    // (undocumented)
+    dragging(): boolean;
+}
+
+// @public (undocumented)
+export interface DragValueOpts {
+    fineGain?: number;
+    getValue(): {
+        x: number;
+        y: number;
+    };
+    onCommit?(): void;
+    onDrag(x: number, y: number, fine: boolean): void;
+}
 
 // @public
 export function dropAt(rows: readonly TreeRow[], dragged: number, at: {
@@ -158,10 +332,26 @@ export function floatingWindowStack(): string[];
 export const floors: Readonly<HostFloors>;
 
 // @public (undocumented)
+export function hexToHsv(hex: string): Hsv;
+
+// @public (undocumented)
 export interface HostFloors {
     floatingTop: () => number;
     toolbarBottom: () => number;
 }
+
+// @public (undocumented)
+export interface Hsv {
+    // (undocumented)
+    h: number;
+    // (undocumented)
+    s: number;
+    // (undocumented)
+    v: number;
+}
+
+// @public (undocumented)
+export function hsvToHex(h: number, s: number, v: number): string;
 
 // @public
 export function iconHtml(name: IconName, opts?: {
@@ -173,6 +363,21 @@ export function iconHtml(name: IconName, opts?: {
 export type IconName = string;
 
 // @public (undocumented)
+export interface InputSenseHandle {
+    // (undocumented)
+    dispose(): void;
+}
+
+// @public (undocumented)
+export interface InputSenseItem<T> {
+    // (undocumented)
+    label: string;
+    media?: HTMLElement;
+    // (undocumented)
+    value: T;
+}
+
+// @public (undocumented)
 export function isNoticeOpen(id: string): boolean;
 
 // @public (undocumented)
@@ -180,6 +385,9 @@ export function isPopupOpen(el: HTMLElement | null): boolean;
 
 // @public
 export function joinFloatingWindowStack(el: HTMLElement, id: string): FloatingWindowGuest;
+
+// @public (undocumented)
+export function kelvinToHex(kelvin: number): string;
 
 // @public
 export interface MenuPage<Id extends string = string> {
@@ -200,10 +408,16 @@ export interface MenuPageHandle {
 }
 
 // @public (undocumented)
+export function mountColorWheel(el: HTMLElement, opts: ColorWheelOpts): ColorWheelHandle;
+
+// @public (undocumented)
 export function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): SelectField;
 
 // @public
 export function mountTreeList(host: HTMLElement, cb: TreeListCallbacks, opts: TreeListOpts): TreeList;
+
+// @public (undocumented)
+export function normalizeHex(input: string): string | null;
 
 // @public (undocumented)
 export interface NoticeAction {
@@ -420,6 +634,9 @@ export interface RowNote {
 
 // @public (undocumented)
 export function safeAreaTop(): number;
+
+// @public (undocumented)
+export function sameHex(a: string | null, b: string | null): boolean;
 
 // @public (undocumented)
 export type SelectFace = "label" | "short" | "icon";

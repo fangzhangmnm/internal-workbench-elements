@@ -31,3 +31,10 @@ export { settingRowHtml, wireSettingRows, type RowNote, type SettingRowOpts } fr
 // 0.5.0（2026-12-07，Claude Opus 5.5；CatsUp 层级窗口，user 11-11 批的那一次小号、12-07「搬」）：第十件树形列表（只画看得见的行、拖、右键、钉子）+ 它的拖拽。
 export { mountTreeList, type TreeList, type TreeListCallbacks, type TreeListCell, type TreeListInput, type TreeListOpts, type TreeListRow, type TreeListText } from "./tree-list.ts";
 export { attachTreeDrag, dropAt, rowAtY, subtreeEnd, type TreeDragOpts, type TreeDrop, type TreeRow } from "./tree-drag.ts";
+// 0.7.0（2026-12-12，Claude Fable 5.2；CatsUp 绘制工单第 24 刀，user 12-12「取色面板进界面零件库」）：取色面板那一批——色轮 color-wheel（WeebPaint 的搬进来，Vue 外壳改写成普通 DOM）、
+//   它用的三件（颜色换算 color-model、拖动取值核 drag-value、输入联想 input-sense）、色名 color-names（色表的数据由宿主递）。
+export { mountColorWheel, type ColorWheelHandle, type ColorWheelNames, type ColorWheelOpts, type ColorWheelText } from "./color-wheel.ts";
+export { hsvToHex, hexToHsv, normalizeHex, sameHex, type Hsv } from "./color-model.ts";
+export { attachDragValue, dragBegin, dragMove, type DragMoveEv, type DragRect, type DragState, type DragValueHandle, type DragValueOpts } from "./drag-value.ts";
+export { attachInputSense, type InputSenseHandle, type InputSenseItem } from "./input-sense.ts";
+export { createColorNames, kelvinToHex, type ColorCategory, type ColorNameHit, type ColorNames, type ColorWordRow, type ColorWords } from "./color-names.ts";

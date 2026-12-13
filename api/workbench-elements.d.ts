@@ -5,6 +5,15 @@ export declare interface AdoptedPopupOpts extends PopupAnchorOpts {
     position?: "anchor" | "css";
 }
 
+export declare function attachDragValue(el: HTMLElement, opts: DragValueOpts): DragValueHandle;
+
+export declare function attachInputSense<T>(input: HTMLInputElement, opts: {
+    search: (query: string) => InputSenseItem<T>[];
+    onPick: (item: InputSenseItem<T>) => void;
+    /** 可选截断；缺省不设上限（菜单限高滚动，2026-07-30 user 拍板）。 */
+    limit?: number;
+}): InputSenseHandle;
+
 /** 把拖拽挂到列表上（事件委托：列表内容重画不掉）。返回拆掉的函数。列表要 position: relative（插入线按它定位）。 */
 export declare function attachTreeDrag(list: HTMLElement, opts: TreeDragOpts): () => void;
 
@@ -21,6 +30,87 @@ export declare function closePopupMenu(): void;
 /** 关某个节点的 popup（不在栈里 → 只确保它 hidden；老调用方「menu.classList.add("hidden")」的替身）。 */
 export declare function closePopupMenuOf(el: HTMLElement | null): void;
 
+export declare interface ColorCategory {
+    id: string;
+    label: string;
+    aliases: string[];
+    naming: boolean;
+    default_for: string[];
+    parent?: string | null;
+    multi_anchor?: boolean;
+    suppress?: boolean;
+    kind?: string;
+}
+
+/** 候选：色词（name + hex），或者词库本身（category：选中 = 回填「词库:」接着浏览整板）。 */
+export declare interface ColorNameHit {
+    name: string;
+    hex: string;
+    category?: string;
+}
+
+/** 一份色表上的全部问法。 */
+export declare interface ColorNames {
+    /** 界面语言 → 默认用哪个词库起名（数据里的 default_for；没中 → xkcd）。 */
+    defaultCulture(lang: string): string;
+    /** 能用来起名的词库（下拉的数据源；label = 词库自己语言的显示名）。 */
+    namingCategories(): {
+        id: string;
+        label: string;
+    }[];
+    categoryLabel(id: string): string;
+    /** 指定词库下这个颜色叫什么。数据是空的 → 返回 hex。 */
+    nameIn(culture: string, r: number, g: number, b: number): string;
+    /** 颜色名（任意词库 / 色温 / `词库:名`）→ hex；认不出 → null。 */
+    parse(text: string): string | null;
+    /** 界面上的颜色输入框统一的解析：带 `#` 恒 hex；裸串先色名、再试 hex。 */
+    parseInput(text: string): string | null;
+    /** 输入联想的候选。 */
+    search(query: string, limit?: number): ColorNameHit[];
+}
+
+export declare interface ColorWheelHandle {
+    /** 外面的颜色变了 → 推进来。 */
+    setColor(hex: string): void;
+    unmount(): void;
+}
+
+/** 色名的数据源（createColorNames 交回的那一份就合这个形状）。 */
+export declare interface ColorWheelNames {
+    parseInput(text: string): string | null;
+    search(query: string): ColorNameHit[];
+}
+
+export declare interface ColorWheelOpts {
+    /** 挂上去那一刻的颜色。 */
+    getColor: () => string;
+    /** 人改了颜色（拖、键盘、输入框、选了色词）。 */
+    onPick: (hex: string) => void;
+    /** 点了吸管钮（宿主进一次性取样）。不给 = 不画吸管钮。 */
+    onPickRequest?: () => void;
+    text: ColorWheelText;
+    names?: ColorWheelNames;
+    /** 吸管钮的图标：sprite 的 symbol id（缺 = "eyedropper"）。 */
+    pickIcon?: string;
+}
+
+/** 色轮上给人看的字（纯文字，库里不带默认的）。pick 只在给了 onPickRequest 时用。 */
+export declare interface ColorWheelText {
+    svPad: string;
+    hue: string;
+    hex: string;
+    pick?: string;
+}
+
+/** [词库, 名字, hex, 别名?, flags?]。 */
+export declare type ColorWordRow = [string, string, string, string?, number?];
+
+/** 色表的数据（家族色彩库 colors.json 解析出来的样子）。 */
+export declare interface ColorWords {
+    categories: ColorCategory[];
+    words: ColorWordRow[];
+}
+
 /** 顶地板（纯函数）：max(安全区 + 24（iOS 顶边不上报的触摸死区）, HUD 顶排下缘 + 4)。hudBottom = null = 顶排看不见。 */
 export declare function computeTopFloor(safeTop: number, hudBottom: number | null): number;
 
@@ -28,6 +118,9 @@ export declare function computeTopFloor(safeTop: number, hudBottom: number | nul
 export declare function configureFloatingWindows(c: FloatingWindowsConfig): void;
 
 export declare function configureFloors(f: Partial<HostFloors>): void;
+
+/** 照一份色表建全部问法。data 不给 / 是空的 = 没有色表（色温、hex 照常认）。 */
+export declare function createColorNames(data?: ColorWords | null): ColorNames;
 
 /** 现建一个下拉按钮。 */
 export declare function createSelectField(opts: SelectFieldOpts & {
@@ -39,6 +132,53 @@ export declare function createTabStrip<Id extends string>(opts: TabStripOpts<Id>
 
 /** 最上层的 popup（没有 = null）。 */
 export declare function currentPopupMenu(): PopupMenuHandle | null;
+
+export declare function dragBegin(ev: DragMoveEv, rect: DragRect, cur: {
+    x: number;
+    y: number;
+}): DragState;
+
+export declare function dragMove(st: DragState, ev: DragMoveEv, rect: DragRect, fineGain: number): DragState;
+
+export declare interface DragMoveEv {
+    clientX: number;
+    clientY: number;
+    shiftKey: boolean;
+}
+
+export declare interface DragRect {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+}
+
+export declare interface DragState {
+    mode: "abs" | "rel";
+    x: number;
+    y: number;
+    lastPx: number;
+    lastPy: number;
+}
+
+export declare interface DragValueHandle {
+    dispose(): void;
+    dragging(): boolean;
+}
+
+export declare interface DragValueOpts {
+    /** 当前归一化值（相对模式起步锚；1D 宿主只用 x）。 */
+    getValue(): {
+        x: number;
+        y: number;
+    };
+    /** 每次取值变化回调（fine = 当拍处于 shift 细调）。 */
+    onDrag(x: number, y: number, fine: boolean): void;
+    /** 拖动结束（up/cancel/buttons 兜底），coalescing-history 类消费者在这里落 undo。 */
+    onCommit?(): void;
+    /** shift 细调增益，默认 0.15。 */
+    fineGain?: number;
+}
 
 /** 落点（纯函数）：at.row = 指针在哪一行（越界按最近的那行）、fy = 在那一行里的竖向位置 0..1、depth = 想要的深度（宿主按横向挪了几格缩进算）。 */
 export declare function dropAt(rows: readonly TreeRow[], dragged: number, at: {
@@ -193,12 +333,22 @@ export declare function floatingWindowStack(): string[];
 
 export declare const floors: Readonly<HostFloors>;
 
+export declare function hexToHsv(hex: string): Hsv;
+
 export declare interface HostFloors {
     /** 顶部工具条群的下缘（px，视口坐标）——popup belowToolbars / notice docked-top 用。 */
     toolbarBottom: () => number;
     /** 浮窗/停靠通知的顶地板（px）——默认 = 顶栏下缘。 */
     floatingTop: () => number;
 }
+
+export declare interface Hsv {
+    h: number;
+    s: number;
+    v: number;
+}
+
+export declare function hsvToHex(h: number, s: number, v: number): string;
 
 /** 图标的 HTML 字符串（给 innerHTML / v-html / 模板拼接用）。 */
 export declare function iconHtml(name: IconName, opts?: {
@@ -208,6 +358,17 @@ export declare function iconHtml(name: IconName, opts?: {
 
 export declare type IconName = string;
 
+export declare interface InputSenseHandle {
+    dispose(): void;
+}
+
+export declare interface InputSenseItem<T> {
+    label: string;
+    value: T;
+    /** 可选前导媒体块（色板 chip / 缩略图 / 图标…）。数据源现建现给，控件只负责摆。 */
+    media?: HTMLElement;
+}
+
 export declare function isNoticeOpen(id: string): boolean;
 
 export declare function isPopupOpen(el: HTMLElement | null): boolean;
@@ -215,6 +376,8 @@ export declare function isPopupOpen(el: HTMLElement | null): boolean;
 /** 让一扇不归这个库管的窗（别的库的窗，比如 @internal/reference-window 的参考窗）和浮窗排同一个前后：按在它上面 = 置顶，库写它的内联 z-index（底数 + 栈位）。
  *  库只管这一样：它的显隐、位置、大小、钳制照旧归它自己。同一个元素再加入 = 先拆旧的。0.5.1 加。 */
 export declare function joinFloatingWindowStack(el: HTMLElement, id: string): FloatingWindowGuest;
+
+export declare function kelvinToHex(kelvin: number): string;
 
 /** 收养的菜单原地翻到的那一页（0.6.0，openMenuPage）：items + onPick 由库画；或 render 由宿主往 box 里自己画（行里要放别的控件时）。 */
 export declare interface MenuPage<Id extends string = string> {
@@ -237,10 +400,14 @@ export declare interface MenuPageHandle {
     readonly isOpen: boolean;
 }
 
+export declare function mountColorWheel(el: HTMLElement, opts: ColorWheelOpts): ColorWheelHandle;
+
 export declare function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): SelectField;
 
 /** 装进 host（一个会被这里清空、重画的元素）。 */
 export declare function mountTreeList(host: HTMLElement, cb: TreeListCallbacks, opts: TreeListOpts): TreeList;
+
+export declare function normalizeHex(input: string): string | null;
 
 export declare interface NoticeAction {
     label: string;
@@ -433,6 +600,8 @@ export declare interface RowNote {
 }
 
 export declare function safeAreaTop(): number;
+
+export declare function sameHex(a: string | null, b: string | null): boolean;
 
 export declare type SelectFace = "label" | "short" | "icon";
 

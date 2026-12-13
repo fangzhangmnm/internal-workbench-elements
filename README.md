@@ -99,3 +99,28 @@ f.dispose();
 - 字全由宿主给（`TreeListText`，纯文字）。样子的记号：`selected` / `here` / `hidden` / `band` / `fresh`（闪一下、滚到看得见）。
 - token：`--ink --line --bg --accent --accent-soft --ink-soft`，`--wbe-tree-hover`（没给 = 淡灰）。
 - `attachTreeDrag` 可以单独用：行元素带 `data-index`，第 i 行摆在 i × `rowHeight`；落点的判法是纯函数 `dropAt`、`rowAtY`。
+
+## 取色面板那一批：色轮 `color-wheel`、色名 `color-names`、`color-model`、`drag-value`、`input-sense`（0.7.0 起）
+
+> added 2026-12-12 by Claude Fable 5.2 · CatsUp 绘制工单第 24 刀（user 12-12「取色面板进界面零件库」；家族规矩：灯的取色面板也用这一份）。来历：WeebPaint v0.14.94 的 `src/ui/color-wheel.ts`（Vue 外壳）、`src/ui/color-model.ts`、`src/ui/drag-value.ts`、`src/ui/input-sense.ts`、`src/color-name.ts` → 这里。语义不改；色轮的外壳从 Vue 改写成普通 DOM；画画软件自己的东西（字、色表怎么装载、界面语言、吸管点了做什么）改成宿主递。WeebPaint 这一次不动，等它自己碰到再换成用库的。
+
+```ts
+import { mountColorWheel, createColorNames } from "@internal/workbench-elements";
+const names = createColorNames(colorsJson);            // 色表的数据 = 家族色彩库 `20260730 Colors` 的 colors.json，宿主自己 pull、自己装载；没有 = 不传 names
+const wheel = mountColorWheel(bodyEl, {
+  getColor: () => current(),                           // 挂上去那一刻的颜色（"#rrggbb"）
+  onPick: (hex) => setCurrent(hex),                    // 人改了颜色（拖、键盘、输入框、选了色词）
+  onPickRequest: () => enterPickOnce(),                // 可以不给：不给 = 不画吸管钮
+  text: { svPad: "饱和度 / 明度面板", hue: "色相", hex: "HEX", pick: "吸色" },
+  names,
+});
+wheel.setColor(hex);                                   // 外面的颜色变了（吸色、撤销、换了指着的东西）→ 推进来
+```
+
+- 色轮对外只有一个颜色值；浮窗的壳（`float-window`）、「这一份颜色指着谁」都归宿主。挂上去 = 往宿主元素里追加三个直系子节点（方块、色相条、一行），竖着排和间距由宿主的类管。
+- 往返不变式：刚吐出去的颜色被宿主灌回来（`setColor(刚 onPick 的值)`）不重算色相——拖到黑、白、灰时色相条不跳回 0。
+- 输入框：只有回车才定，失焦、Esc 弹回；带 `#` 恒 hex（三位、六位），裸串先色名再试 hex；色温写 `5600k`；`词库:` 前缀 = 浏览整个色板。没给 `names` = 只认 hex。
+- `createColorNames(data)`：`parse` / `parseInput` / `search` / `nameIn(词库, r, g, b)` / `namingCategories()` / `defaultCulture(界面语言)`；`kelvinToHex(K)` 单独导出。纯函数，不 fetch。
+- `attachDragValue`（拖动取值核：pointer capture、buttons 兜底、Shift 细调；状态机 `dragBegin` / `dragMove` 是纯函数）、`attachInputSense`（文本框的输入联想：候选长什么样由数据源定）可以单独用。
+- 样式：`.wbe-cw-*`、`.wbe-color-chip`、`.wbe-input-sense*`。token：`--ink --line --bg-soft --z-popover`。吸管钮的图标 = 宿主 sprite 里的 `eyedropper`（`pickIcon` 可以换）。
+- 颜色的写法 = `"#rrggbb"`（sRGB，每个通道 8 位）。没做：alpha、别的色彩空间、色板收藏。
