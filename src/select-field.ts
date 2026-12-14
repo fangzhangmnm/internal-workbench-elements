@@ -14,12 +14,23 @@
 // 分组：SelectItem.group 换了就在弹层里插一行组名（不可点）；当前项打勾；disabled 的项灰着点不动。
 // 键盘：弹层的上下键 / 回车 / Esc 归 popup-menu（项都是按钮）。层级：band 交给 popup-menu（面板里传 "modal" 压过面板）。
 // 样式：`workbench-elements.css` 的 `.select-field*`（排版 + 角标）；按钮的皮（底色 / 边框 / 圆角 / 字号）归宿主自己的类。
+//
+// 分类树（0.9.2，2026-12-14 Claude Opus 5.5；三维模拟屏幕工单第三节，user 12-14「找一下我们应该有带分类和展开收起的下拉的，做一个深模块」）：
+//   项带 children = 这一项是一个分类（不另立一种东西），点开的弹层换成一棵树：分类一行（▸ / ▾，点了展开、收起，弹层不关），
+//   下面缩进一层是它的孩子；选一项（没有孩子的）= onChange(它的 value)、关掉。两三层都行（不限深）。
+//   没有能选的孩子的分类不出现（一路往下都没有叶子 = 整枝不画）。钮面 = 现在选着的那一项（在树里找）的名字。
+//   展开着哪些 = 这个下拉自己记着（一个 Set，跟着这个下拉活，不往外回调、不进文件）：每次打开把现在选着的那一项所在的分类都展开，别的照上次。
+//   没有一项带 children = 和以前一模一样（popup-menu 的分组 / 打勾那一条路）。
+//   键盘：上下键走行（popup-menu 的），→ 展开、← 收起（在叶子上 ← = 跳到它的分类），回车 / 空格 = 点。
+//   弹层的生命周期（挂 body、band、点外面关、Esc、栈、钳视口）全交 popup-menu 的 openAdoptedPopup，这里只画行、管展开收起。
 
-import { togglePopupMenu, type PopupBand, type PopupMenuItem } from "./popup-menu.ts";
+import { togglePopupMenu, openAdoptedPopup, type PopupBand, type PopupMenuHandle, type PopupMenuItem } from "./popup-menu.ts";
 import { iconHtml } from "./icon.ts";
 
-/** 一项：value = 宿主的值；label = 全名（弹层里写的）；short = 定宽钮面的缩写；icon = sprite 的 symbol id；group = 组名（换了就插组标题）。 */
-export interface SelectItem { value: string; label: string; short?: string; icon?: string; group?: string; disabled?: boolean }
+/** 一项：value = 宿主的值；label = 全名（弹层里写的）；short = 定宽钮面的缩写；icon = sprite 的 symbol id；group = 组名（换了就插组标题）。
+ *  0.9.2 起：hint = 行尾的说明（纯文字，库转义；只在分类树里画）；disabled 可以是一句为什么（纯文字：灰着，那句话代替 hint 写在行尾）；
+ *  children = 这一项是一个分类（分类树，见文件头），它自己的 value 只当分类的身份（记展开着哪些），选不中。 */
+export interface SelectItem { value: string; label: string; short?: string; icon?: string; group?: string; hint?: string; disabled?: boolean | string; children?: SelectItem[] }
 export type SelectFace = "label" | "short" | "icon";
 export interface SelectFieldOpts {
   items: () => SelectItem[];
@@ -52,9 +63,73 @@ export function selectMenuItems(items: readonly SelectItem[], cur: string): Popu
   let group: string | undefined;
   for (const it of items) {
     if (it.group !== group) { group = it.group; if (group) out.push({ id: `${GROUP_PREFIX}${group}`, label: group, header: true }); }
-    out.push({ id: it.value, label: it.label, icon: it.icon, checked: it.value === cur, disabled: it.disabled });
+    out.push({ id: it.value, label: it.label, icon: it.icon, checked: it.value === cur, disabled: !!it.disabled });
   }
   return out;
+}
+
+// ---- 分类树（0.9.2）----
+
+/** 分类树里画出来的一行。category = 有孩子的那种（open = 展开着）；leaf = 能选的。 */
+export interface SelectTreeRow { item: SelectItem; depth: number; kind: "category" | "leaf"; open: boolean; checked: boolean }
+
+/** 这一枝里有没有能选的项（叶子）。灰着的叶子也算（它要画出来说为什么）。 */
+function hasLeaf(it: SelectItem): boolean { return it.children ? it.children.some(hasLeaf) : true; }
+
+/** 树里第一个 value = v 的叶子（钮面用）。 */
+export function findSelectLeaf(items: readonly SelectItem[], v: string): SelectItem | undefined {
+  for (const it of items) {
+    if (it.children) { const hit = findSelectLeaf(it.children, v); if (hit) return hit; }
+    else if (it.value === v) return it;
+  }
+  return undefined;
+}
+
+/** value = v 的那一项所在的各级分类的 value（外层在前）；不在树里 = []。 */
+export function selectTreePath(items: readonly SelectItem[], v: string): string[] {
+  for (const it of items) {
+    if (it.children) { const sub = selectTreePath(it.children, v); if (sub.length || findSelectLeaf(it.children, v)) return [it.value, ...sub]; }
+  }
+  return [];
+}
+
+/** 一棵树 + 现在选着的 + 展开着哪些 → 画出来的行（收起的分类不往下走；没有叶子的分类不画）。纯函数。 */
+export function selectTreeRows(items: readonly SelectItem[], cur: string, expanded: ReadonlySet<string>, depth = 0): SelectTreeRow[] {
+  const out: SelectTreeRow[] = [];
+  for (const it of items) {
+    if (!hasLeaf(it)) continue;
+    if (it.children) {
+      const open = expanded.has(it.value);
+      out.push({ item: it, depth, kind: "category", open, checked: false });
+      if (open) out.push(...selectTreeRows(it.children, cur, expanded, depth + 1));
+    } else out.push({ item: it, depth, kind: "leaf", open: false, checked: it.value === cur });
+  }
+  return out;
+}
+
+const TREE_CHEV = `<svg class="wbe-tree-select-chev" viewBox="0 0 8 8" aria-hidden="true"><path d="M2.5 1.2 L6 4 L2.5 6.8 Z" fill="currentColor" stroke="none"/></svg>`;
+const TREE_CHECK = `<svg class="wbe-tree-select-check" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.2 6.4 L4.9 9 L9.8 3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+function treeRowsHtml(rows: readonly SelectTreeRow[]): string {
+  let html = "";
+  rows.forEach((r, i) => {
+    const it = r.item;
+    const why = typeof it.disabled === "string" ? it.disabled : "";
+    const note = why || it.hint || "";
+    const cls = `menu-item popup-menu-item wbe-tree-select-row wbe-tree-select-${r.kind}` + (r.open ? " open" : "") + (r.checked ? " on" : "");
+    const aria = r.kind === "category" ? ` aria-expanded="${r.open}"` : ` role="menuitemradio" aria-checked="${r.checked}"`;
+    const title = why ? ` title="${escapeHtml(why)}"` : "";
+    html += `<button type="button" class="${cls}" data-row="${i}" style="--wbe-depth:${r.depth}"${aria}${title}${it.disabled && r.kind === "leaf" ? " disabled" : ""}>`
+      + (r.kind === "category" ? TREE_CHEV : TREE_CHECK)
+      + `<span class="menu-item-label">${escapeHtml(it.label)}</span>`
+      + (note ? `<span class="wbe-tree-select-hint">${escapeHtml(note)}</span>` : "")
+      + `</button>`;
+  });
+  return html;
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 }
 
 // 量文字宽用的隐藏 span（全库一只，挂 body；只量缩写宽度）
@@ -110,7 +185,7 @@ export function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): Select
   const refresh = () => {
     const v = opts.value();
     const items = opts.items();
-    const cur = items.find((it) => it.value === v);
+    const cur = findSelectLeaf(items, v);
     const full = cur?.label ?? v;
     const brief = cur?.short ?? full;
     el.dataset.value = v;   // 当前值落在节点上（测试 / 探针读；只图标档没文字可读）
@@ -124,8 +199,66 @@ export function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): Select
     label!.hidden = text === "";
     sizeFixed(items);
   };
+  // 分类树：展开着哪些（跟着这个下拉活）、开着的那一个弹层
+  const expanded = new Set<string>();
+  let tree: PopupMenuHandle | null = null;
+  const openTree = () => {
+    for (const id of selectTreePath(opts.items(), opts.value())) expanded.add(id);
+    const box = document.createElement("div");
+    box.className = "menu-panel popup-menu popup-menu--list wbe-tree-select";
+    box.setAttribute("role", "menu");
+    let rows: SelectTreeRow[] = [];
+    const draw = (focusValue?: string) => {
+      rows = selectTreeRows(opts.items(), opts.value(), expanded);
+      box.innerHTML = treeRowsHtml(rows);
+      const at = focusValue != null ? rows.findIndex((r) => r.item.value === focusValue) : rows.findIndex((r) => r.checked);
+      if (at >= 0) { try { (box.querySelector(`[data-row="${at}"]`) as HTMLButtonElement | null)?.focus({ preventScroll: focusValue == null }); } catch { /* 假 DOM */ } }
+    };
+    const setOpen = (r: SelectTreeRow, open: boolean) => {
+      if (open) expanded.add(r.item.value); else expanded.delete(r.item.value);
+      draw(r.item.value); h.refresh();
+    };
+    const rowOf = (t: EventTarget | null): SelectTreeRow | undefined => {
+      const b = (t as Element | null)?.closest?.("[data-row]") as HTMLElement | null;
+      return b ? rows[Number(b.dataset.row)] : undefined;
+    };
+    box.addEventListener("click", (e) => {
+      const r = rowOf(e.target);
+      if (!r) return;
+      e.stopPropagation();
+      if (r.kind === "category") { setOpen(r, !r.open); return; }
+      if (r.item.disabled) return;
+      h.close();
+      opts.onChange(r.item.value);
+      refresh();
+    });
+    box.addEventListener("keydown", (e) => {
+      const r = rowOf(e.target);
+      if (!r) return;
+      if (e.key === "ArrowRight" && r.kind === "category" && !r.open) { e.preventDefault(); setOpen(r, true); }
+      else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        if (r.kind === "category" && r.open) { setOpen(r, false); return; }
+        const i = rows.indexOf(r);   // 往上找第一个浅一层的分类
+        for (let j = i - 1; j >= 0; j--) if (rows[j].depth < r.depth) { try { (box.querySelector(`[data-row="${j}"]`) as HTMLButtonElement | null)?.focus(); } catch { /* 假 DOM */ } break; }
+      }
+    });
+    document.body.appendChild(box);
+    draw();
+    const h = openAdoptedPopup(box, {
+      anchor: el, band: opts.band ?? "menu", align: opts.align ?? "left", offsetY: 4, ariaLabel: opts.ariaLabel,
+      onClose: () => { box.remove(); if (tree === h) tree = null; },
+    });
+    tree = h;
+    draw();   // 挂上之后再聚焦一次（假 DOM / 刚进页面时第一次聚焦不到）
+  };
   const onClick = (e: Event) => {
     e.stopPropagation();
+    if (opts.items().some((it) => it.children)) {
+      if (tree?.isOpen) { tree.close(); return; }
+      openTree();
+      return;
+    }
     togglePopupMenu<string>({
       anchor: el, variant: "compact", band: opts.band ?? "menu", align: opts.align ?? "left", offsetY: 4,
       items: () => selectMenuItems(opts.items(), opts.value()),
@@ -138,7 +271,7 @@ export function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): Select
     el,
     get value() { return opts.value(); },
     refresh,
-    dispose() { el.removeEventListener("click", onClick); },
+    dispose() { el.removeEventListener("click", onClick); tree?.close(); },
   };
 }
 

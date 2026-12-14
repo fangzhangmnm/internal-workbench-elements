@@ -72,3 +72,45 @@ test("[select-field] 同一个节点再 mount = 复用文字位、不重复建�
   eq(b.el.type, "button"); eq(b.el.id, "x"); assert(b.el.classList.contains("skin") && b.el.classList.contains("select-field"), "宿主的皮 + 库的类");
   eq(b.el.getAttribute("aria-label"), "谱号");
 }));
+
+// 分类树（0.9.2，2026-12-14 Claude Opus 5.5；三维模拟屏幕工单第三节）
+const { selectTreeRows, selectTreePath, findSelectLeaf } = await import("../src/select-field.ts");
+const TREE = [
+  { value: "none", label: "不模拟" },
+  { value: "c:console", label: "游戏机和掌机", children: [
+    { value: "c:handheld", label: "掌机", children: [
+      { value: "gb", label: "GB" }, { value: "psp", label: "PSP", hint: "480×272" },
+    ] },
+    { value: "tv", label: "老电视游戏机" },
+  ] },
+  { value: "c:pc", label: "电脑", children: [{ value: "vga", label: "VGA 显示器", disabled: "要先开像素" }] },
+  { value: "c:phone", label: "手机", children: [] },
+  { value: "c:empty", label: "只有空分类", children: [{ value: "c:e2", label: "空", children: [] }] },
+];
+
+test("[select-field 分类树] 找叶子、找所在的分类：分类自己的 value 不当叶子；不在树里 = 空路径", () => {
+  eq(findSelectLeaf(TREE, "psp")?.label, "PSP");
+  eq(findSelectLeaf(TREE, "c:console"), undefined, "分类选不中");
+  eq(selectTreePath(TREE, "psp").join(" "), "c:console c:handheld");
+  eq(selectTreePath(TREE, "tv").join(" "), "c:console");
+  eq(selectTreePath(TREE, "none").length, 0, "顶层的叶子没有分类");
+  eq(selectTreePath(TREE, "nope").length, 0);
+});
+
+test("[select-field 分类树] 画出来的行：收起的不往下走；没有叶子的分类（一路往下都空）不画；勾在现在选着的；灰着的照样画", () => {
+  const ids = (rows) => rows.map((r) => `${"  ".repeat(r.depth)}${r.item.value}${r.kind === "category" ? (r.open ? "▾" : "▸") : ""}${r.checked ? "✓" : ""}`).join("|");
+  eq(ids(selectTreeRows(TREE, "psp", new Set())), "none|c:console▸|c:pc▸", "全收着；空分类不出现");
+  eq(ids(selectTreeRows(TREE, "psp", new Set(selectTreePath(TREE, "psp")))), "none|c:console▾|  c:handheld▾|    gb|    psp✓|  tv|c:pc▸", "选着的那一项所在的分类展开");
+  const pc = selectTreeRows(TREE, "none", new Set(["c:pc"]));
+  eq(ids(pc), "none✓|c:console▸|c:pc▾|  vga");
+  eq(pc[3].item.disabled, "要先开像素", "灰着 + 为什么原样带着");
+  eq(ids(selectTreeRows(TREE, "x", new Set(["c:handheld"]))), "none|c:console▸|c:pc▸", "外层收着，里层记着展开也不画");
+});
+
+test("[select-field 分类树] 钮面 = 树里那一项的名字（分类的名字不会出现在钮面）", () => withDom(() => {
+  let v = "psp";
+  const f = mountSelectField(node("button"), { items: () => TREE, value: () => v, onChange: (x) => { v = x; } });
+  const label = () => f.el.childNodes.find((c) => c.className === "select-field-label").textContent;
+  eq(label(), "PSP");
+  v = "vga"; f.refresh(); eq(label(), "VGA 显示器");
+}));

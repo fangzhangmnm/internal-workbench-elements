@@ -1,6 +1,6 @@
 {
   "name": "@internal/workbench-elements",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "PWA 家族 UI 原子（popup-menu / anchored-popup / notice / icon；0.2.0 起 + float-window 浮窗的壳；0.3.0 起 + select-field 下拉标准件；0.4.0 起 + tab-strip / panel-shell / setting-row；0.5.0 起 + tree-list 树形列表（只画看得见的行）+ tree-drag；0.6.0 起弹出菜单带子菜单（原地展开 / 旁边另开一层）+ 收养的菜单原地翻页 openMenuPage；0.7.0 起 + 取色面板那一批：色轮 color-wheel / 色名 color-names / color-model / drag-value / input-sense）：WeebPaint src/ui 的 WET 拷贝，签名 pin 在 WeebPaint api/src/ui/*.d.ts；CSS 进包、token 由宿主 :root 提供",
   "type": "module",
   "license": "MIT",

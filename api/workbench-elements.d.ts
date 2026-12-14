@@ -190,6 +190,9 @@ export declare function dropAt(rows: readonly TreeRow[], dragged: number, at: {
     edge?: number;
 }): TreeDrop | null;
 
+/** 树里第一个 value = v 的叶子（钮面用）。 */
+export declare function findSelectLeaf(items: readonly SelectItem[], v: string): SelectItem | undefined;
+
 /** 现在的顶地板（px）：浮窗拖把的上沿不高过它。宿主配了 topFloor = 照它；没配 = computeTopFloor(安全区, hudBottom())。每次现量（旋转 / 顶排显隐 / 安全区变了都准）。 */
 export declare function floatingTopFloor(): number;
 
@@ -619,18 +622,37 @@ export declare interface SelectFieldOpts {
     face?: SelectFace;
 }
 
-/** 一项：value = 宿主的值；label = 全名（弹层里写的）；short = 定宽钮面的缩写；icon = sprite 的 symbol id；group = 组名（换了就插组标题）。 */
+/** 一项：value = 宿主的值；label = 全名（弹层里写的）；short = 定宽钮面的缩写；icon = sprite 的 symbol id；group = 组名（换了就插组标题）。
+ *  0.9.2 起：hint = 行尾的说明（纯文字，库转义；只在分类树里画）；disabled 可以是一句为什么（纯文字：灰着，那句话代替 hint 写在行尾）；
+ *  children = 这一项是一个分类（分类树，见文件头），它自己的 value 只当分类的身份（记展开着哪些），选不中。 */
 export declare interface SelectItem {
     value: string;
     label: string;
     short?: string;
     icon?: string;
     group?: string;
-    disabled?: boolean;
+    hint?: string;
+    disabled?: boolean | string;
+    children?: SelectItem[];
 }
 
 /** 一组项 + 当前值 → 弹层的项（换组插一行组标题；当前项打勾）。纯函数。 */
 export declare function selectMenuItems(items: readonly SelectItem[], cur: string): PopupMenuItem[];
+
+/** value = v 的那一项所在的各级分类的 value（外层在前）；不在树里 = []。 */
+export declare function selectTreePath(items: readonly SelectItem[], v: string): string[];
+
+/** 分类树里画出来的一行。category = 有孩子的那种（open = 展开着）；leaf = 能选的。 */
+export declare interface SelectTreeRow {
+    item: SelectItem;
+    depth: number;
+    kind: "category" | "leaf";
+    open: boolean;
+    checked: boolean;
+}
+
+/** 一棵树 + 现在选着的 + 展开着哪些 → 画出来的行（收起的分类不往下走；没有叶子的分类不画）。纯函数。 */
+export declare function selectTreeRows(items: readonly SelectItem[], cur: string, expanded: ReadonlySet<string>, depth?: number): SelectTreeRow[];
 
 /** 一行的 HTML：`<div class="wbe-row">`（头 = 名字 + 小标记 + 控件；下面是各段说明（收着）和常驻的那一块）。 */
 export declare function settingRowHtml(o: SettingRowOpts): string;

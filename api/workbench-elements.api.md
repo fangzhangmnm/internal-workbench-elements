@@ -234,6 +234,9 @@ export function dropAt(rows: readonly TreeRow[], dragged: number, at: {
 }): TreeDrop | null;
 
 // @public
+export function findSelectLeaf(items: readonly SelectItem[], v: string): SelectItem | undefined;
+
+// @public
 export function floatingTopFloor(): number;
 
 // @public
@@ -664,9 +667,13 @@ export interface SelectFieldOpts {
 // @public
 export interface SelectItem {
     // (undocumented)
-    disabled?: boolean;
+    children?: SelectItem[];
+    // (undocumented)
+    disabled?: boolean | string;
     // (undocumented)
     group?: string;
+    // (undocumented)
+    hint?: string;
     // (undocumented)
     icon?: string;
     // (undocumented)
@@ -679,6 +686,26 @@ export interface SelectItem {
 
 // @public
 export function selectMenuItems(items: readonly SelectItem[], cur: string): PopupMenuItem[];
+
+// @public
+export function selectTreePath(items: readonly SelectItem[], v: string): string[];
+
+// @public
+export interface SelectTreeRow {
+    // (undocumented)
+    checked: boolean;
+    // (undocumented)
+    depth: number;
+    // (undocumented)
+    item: SelectItem;
+    // (undocumented)
+    kind: "category" | "leaf";
+    // (undocumented)
+    open: boolean;
+}
+
+// @public
+export function selectTreeRows(items: readonly SelectItem[], cur: string, expanded: ReadonlySet<string>, depth?: number): SelectTreeRow[];
 
 // @public
 export function settingRowHtml(o: SettingRowOpts): string;
