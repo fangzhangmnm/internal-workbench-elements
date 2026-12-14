@@ -748,10 +748,18 @@ export interface TreeDragOpts {
     // (undocumented)
     onDrop(dragged: number, drop: TreeDrop): void;
     onHold?(row: number, el: HTMLElement): void;
+    // (undocumented)
+    rowAt?(y: number, count: number): {
+        row: number;
+        fy: number;
+    };
     readonly rowHeight: number;
     // (undocumented)
     rows(): readonly TreeRow[];
     readonly rowSelector: string;
+    // (undocumented)
+    rowSpan?(i: number): number;
+    rowTop?(i: number): number;
     readonly scroller?: HTMLElement;
 }
 
@@ -787,6 +795,7 @@ export interface TreeListCallbacks {
     context?(row: string): void;
     // (undocumented)
     count(row: string): void;
+    drawer?(row: string, el: HTMLElement): void;
     drop(row: string, parent: string, before: string | null): void;
     // (undocumented)
     expand(row: string, open: boolean): void;
@@ -840,6 +849,7 @@ export interface TreeListRow {
     readonly depth: number;
     // (undocumented)
     readonly drag: boolean;
+    readonly drawer?: string;
     // (undocumented)
     readonly icon?: string;
     // (undocumented)

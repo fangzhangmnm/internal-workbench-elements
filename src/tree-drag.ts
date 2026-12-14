@@ -3,6 +3,7 @@
 // 0.5.0（2026-12-07，Claude Opus 5.5）搬进本库，和树形列表 ./tree-list.ts 一起（user 11-11 批的那一次小号；12-07「搬」）。
 //   搬的时候改了一处：第几行不再按页面上第几个行元素数，改成按固定行高算（树形列表只画看得见的行，页面上的第几个 ≠ 第几行）。
 //   行元素要带 data-index（第几行），第 i 行摆在列表顶上往下 i × rowHeight 的地方。
+// 0.8.0（2026-12-14，Claude Opus 5.5）：行可以不一样高（树形列表的抽屉）——宿主给 rowTop / rowSpan / rowAt 就照它们算，不给 = 照 rowHeight。
 // user 10-30「话说真的不做拖拽吗。如果做了的话以后可以weebpaint也跟着学。不过拖拽的难点是作为一个有孩子物体的最后一个孩子和作为这个物体的下一个兄弟会有歧义」「hierarchy拖拽同意」。
 // 不认识宿主：只吃每行的深度。
 // 判法（VS Code 文件树 / Blender 大纲 / Notion 通行）：
@@ -59,11 +60,27 @@ export function rowAtY(y: number, rowHeight: number, count: number): { row: numb
   return { row: i, fy: (y - i * rowHeight) / rowHeight };
 }
 
+/** 行不一样高时的 rowAtY（纯函数；0.8.0）：tops = 每一行的顶，最后多一格 = 整个列表的底（长度 = 行数 + 1）。fy = 在那一行（含它下面的抽屉）里的竖向位置 0..1。 */
+export function rowAtTops(y: number, tops: ArrayLike<number>): { row: number; fy: number } {
+  const n = tops.length - 1;
+  if (n <= 0) return { row: -1, fy: 0 };
+  if (y < tops[0]) return { row: 0, fy: 0 };
+  if (y >= tops[n]) return { row: n - 1, fy: 1 };
+  let lo = 0, hi = n - 1;   // 最后一个 tops[i] <= y 的 i
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (tops[m] <= y) lo = m; else hi = m - 1; }
+  const h = tops[lo + 1] - tops[lo];
+  return { row: lo, fy: h > 0 ? (y - tops[lo]) / h : 0 };
+}
+
 export interface TreeDragOpts {
   /** 一行的选择器；行元素带 data-index（第几行）。 */
   readonly rowSelector: string;
-  /** 一行多高（像素）：第 i 行摆在列表顶上往下 i × rowHeight。 */
+  /** 一行多高（像素）：第 i 行摆在列表顶上往下 i × rowHeight（下面三个不给时）。 */
   readonly rowHeight: number;
+  /** 行不一样高时（0.8.0）：第 i 行的顶、占多高（含它下面的抽屉）、y（相对列表顶）落在哪一行的哪里。三个一起给；不给 = 照 rowHeight。 */
+  rowTop?(i: number): number;
+  rowSpan?(i: number): number;
+  rowAt?(y: number, count: number): { row: number; fy: number };
   rows(): readonly TreeRow[];
   /** 一格缩进多少像素（判深度 + 插入线缩进）。 */
   readonly indent: number;
@@ -83,6 +100,8 @@ const LONG_PRESS_MS = 400, MOUSE_SLOP = 4, TOUCH_SLOP = 8, SCROLL_ZONE = 28, SCR
 /** 把拖拽挂到列表上（事件委托：列表内容重画不掉）。返回拆掉的函数。列表要 position: relative（插入线按它定位）。 */
 export function attachTreeDrag(list: HTMLElement, opts: TreeDragOpts): () => void {
   const scroller = opts.scroller ?? list, H = opts.rowHeight;
+  const topOf = (i: number): number => opts.rowTop ? opts.rowTop(i) : i * H, spanOf = (i: number): number => opts.rowSpan ? opts.rowSpan(i) : H;
+  const at = (y: number, n: number): { row: number; fy: number } => opts.rowAt ? opts.rowAt(y, n) : rowAtY(y, H, n);
   const line = document.createElement("div"); line.className = "wbe-tree-drop-line";
   type State = { id: number; type: string; row: number; x0: number; y0: number; x: number; y: number; started: boolean; moved: boolean; timer: number; raf: number; drop: TreeDrop | null };
   let st: State | null = null;
@@ -98,13 +117,13 @@ export function attachTreeDrag(list: HTMLElement, opts: TreeDragOpts): () => voi
     if (!d) return;
     if (d.kind === "into") { rowEl(d.parent)?.classList.add("is-drop-into"); return; }
     if (d.parent >= 0) rowEl(d.parent)?.classList.add("is-drop-parent");
-    line.style.top = `${(d.lineAfter + 1) * H - 1}px`; line.style.left = `${opts.lineLeft + d.depth * opts.indent}px`;
+    line.style.top = `${topOf(d.lineAfter) + spanOf(d.lineAfter) - 1}px`; line.style.left = `${opts.lineLeft + d.depth * opts.indent}px`;
     list.append(line);
   };
   const update = (): void => {
     if (!st?.started) return;
-    const rows = opts.rows(), at = rowAtY(st.y - list.getBoundingClientRect().top, H, rows.length);
-    st.drop = at.row < 0 || !rows[st.row] ? null : dropAt(rows, st.row, { row: at.row, fy: at.fy, depth: rows[st.row].depth + Math.round((st.x - st.x0) / opts.indent) }, { minDepth: opts.minDepth });
+    const rows = opts.rows(), p = at(st.y - list.getBoundingClientRect().top, rows.length);
+    st.drop = p.row < 0 || !rows[st.row] ? null : dropAt(rows, st.row, { row: p.row, fy: p.fy, depth: rows[st.row].depth + Math.round((st.x - st.x0) / opts.indent) }, { minDepth: opts.minDepth });
     paint();
   };
   const tick = (): void => {

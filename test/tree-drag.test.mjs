@@ -1,7 +1,7 @@
 // 通用树拖拽的落点判定（tree-drag.ts dropAt；原在 CatsUp test/tree-drag.test.ts，0.5.0 搬进本库）。created 2026-10-30 by Claude Opus 5.5
 // user 10-30「拖拽的难点是作为一个有孩子物体的最后一个孩子和作为这个物体的下一个兄弟会有歧义」→ 横向位置定深度。
-import { describe, it, eq } from "./runner.mjs";
-const { dropAt, rowAtY, subtreeEnd } = await import("../src/tree-drag.ts");
+import { describe, it, eq, assert } from "./runner.mjs";
+const { dropAt, rowAtY, rowAtTops, subtreeEnd } = await import("../src/tree-drag.ts");
 
 // 0 根 / 1 A（展开）/ 2 A 的孩子 A1 / 3 B / 4 C
 const rows = [{ depth: 0 }, { depth: 1 }, { depth: 2 }, { depth: 1 }, { depth: 1 }];
@@ -38,5 +38,22 @@ describe("按行高算第几行（rowAtY；只画看得见的行之后，第几�
     eq(j(rowAtY(-3, 32, 5)), j({ row: 0, fy: 0 }), "列表上面 = 第一行的顶");
     eq(j(rowAtY(500, 32, 5)), j({ row: 4, fy: 1 }), "最后一行下面 = 最后一行的底");
     eq(j(rowAtY(10, 32, 0)), j({ row: -1, fy: 0 }));
+  });
+});
+
+describe("0.8.0 行不一样高：rowAtTops（照累计的顶找行）", () => {
+  // 三行，第二行下面挂一个 50 高的抽屉：顶 = 0, 30, 110, 底 = 140
+  const tops = [0, 30, 110, 140];
+  it("和 rowAtY 在没有抽屉时一样", () => {
+    const even = [0, 30, 60, 90];
+    for (const y of [-5, 0, 14, 29, 30, 59, 89, 90, 200]) eq(JSON.stringify(rowAtTops(y, even)), JSON.stringify(rowAtY(y, 30, 3)), `y = ${y}`);
+  });
+  it("落在抽屉里 = 那一行的下半截", () => {
+    eq(rowAtTops(40, tops).row, 1);
+    eq(rowAtTops(100, tops).row, 1);
+    assert(rowAtTops(100, tops).fy > 0.75, "抽屉的底 = 那一行的下缘附近");
+    eq(rowAtTops(110, tops).row, 2);
+    eq(JSON.stringify(rowAtTops(500, tops)), JSON.stringify({ row: 2, fy: 1 }));
+    eq(rowAtTops(0, [0]).row, -1, "没有行");
   });
 });

@@ -99,6 +99,7 @@ f.dispose();
 - 字全由宿主给（`TreeListText`，纯文字）。样子的记号：`selected` / `here` / `hidden` / `band` / `fresh`（闪一下、滚到看得见）。
 - token：`--ink --line --bg --accent --accent-soft --ink-soft`，`--wbe-tree-hover`（没给 = 淡灰）。
 - `attachTreeDrag` 可以单独用：行元素带 `data-index`，第 i 行摆在 i × `rowHeight`；落点的判法是纯函数 `dropAt`、`rowAtY`。
+- **抽屉（0.8.0 起）**：一行带 `drawer`（一个记号字符串）= 这一行下面挂一个抽屉。库建一个空元素交给回调 `drawer(行, el)`，里面放什么归宿主（库不认识）；高度由里面的东西撑开，库量（ResizeObserver），变了就重新摆。记号和上次一样 = 不重填（正在里面打字不被打断），不一样 = 清空、再叫一次 `drawer`。行的位置照前面的行和抽屉累计，看得见的那一段二分找；拖拽照同一张表（`attachTreeDrag` 的 `rowTop` / `rowSpan` / `rowAt`，纯函数 `rowAtTops`）。没有抽屉时和 0.7 一模一样。样子：`.wbe-tree-drawer`，token `--wbe-tree-drawer-bg`；带抽屉的行多一个类 `has-drawer`。
 
 ## 取色面板那一批：色轮 `color-wheel`、色名 `color-names`、`color-model`、`drag-value`、`input-sense`（0.7.0 起）
 

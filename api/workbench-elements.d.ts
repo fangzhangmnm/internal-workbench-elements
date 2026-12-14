@@ -696,8 +696,15 @@ export declare function topToolbarBottom(): number;
 export declare interface TreeDragOpts {
     /** 一行的选择器；行元素带 data-index（第几行）。 */
     readonly rowSelector: string;
-    /** 一行多高（像素）：第 i 行摆在列表顶上往下 i × rowHeight。 */
+    /** 一行多高（像素）：第 i 行摆在列表顶上往下 i × rowHeight（下面三个不给时）。 */
     readonly rowHeight: number;
+    /** 行不一样高时（0.8.0）：第 i 行的顶、占多高（含它下面的抽屉）、y（相对列表顶）落在哪一行的哪里。三个一起给；不给 = 照 rowHeight。 */
+    rowTop?(i: number): number;
+    rowSpan?(i: number): number;
+    rowAt?(y: number, count: number): {
+        row: number;
+        fy: number;
+    };
     rows(): readonly TreeRow[];
     /** 一格缩进多少像素（判深度 + 插入线缩进）。 */
     readonly indent: number;
@@ -748,6 +755,8 @@ export declare interface TreeListCallbacks {
     drop(row: string, parent: string, before: string | null): void;
     /** 右键一行、手指长按一行没挪。不给 = 右键什么都不做。 */
     context?(row: string): void;
+    /** 填 row 那一行的抽屉（0.8.0）：el 是库建的、挂在那一行下面的空元素，宿主往里放东西（每次叫之前库先清空）。行带着 drawer 才会叫；不给 = 抽屉是空的。 */
+    drawer?(row: string, el: HTMLElement): void;
 }
 
 export declare interface TreeListCell {
@@ -790,6 +799,9 @@ export declare interface TreeListRow {
     readonly cells: readonly TreeListCell[];
     readonly rename: boolean;
     readonly drag: boolean;
+    /** 抽屉开着（0.8.0）：这一行下面挂一个抽屉，里面由宿主填（cb.drawer）。值 = 里面的样子的记号：和上次不一样 = 库再叫一次 cb.drawer 让宿主重填；一样 = 不动（正在里面打字也不被打断）。
+     *  不写 = 没有抽屉（开着的会被拿掉）。 */
+    readonly drawer?: string;
 }
 
 /** 列表上给人看的字（库里不带默认文字；都是纯文字，库转义）。 */
