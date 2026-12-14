@@ -18,7 +18,7 @@
 //   → 定的：「甲 + 页头三选一 + 划过去批量改 + Alt+点眼睛 solo。tentative，做」）：
 //   · 行尾的「状态」（行的 status）：一个底图 + 几个角标（底图下角挂的小图标，底图在角标的位置挖一个洞），合成在一格里；底图、角标是什么、什么意思归宿主。
 //   · 点状态 / 按住划过几行的状态 = cb.status(划过的几行, { alt })：第一行是按下的那一行，照什么改归宿主（一次划完只交一次 = 宿主落成一步）。
-//   · 「…」（行的 menu）：选中、现在在这一层的行上画一颗「…」，点了 = cb.menu(行, 那颗钮)，菜单归宿主；宿主给了 cb.menu = 不再画改名的笔，改名由宿主叫 startRename(行)。
+//   · 「…」（行的 menu）：带 menu 的行画一颗「…」（0.9.1 起每一行，user 12-14「我觉得放一个状态一个...还是够的啊，ipad右键不方便」），点了 = cb.menu(行, 那颗钮)，菜单归宿主；宿主给了 cb.menu = 不再画改名的笔，改名由宿主叫 startRename(行)。
 // 没做的：键盘上下走。
 import { iconHtml } from "./icon.ts";
 import { attachTreeDrag, rowAtTops, type TreeDrop } from "./tree-drag.ts";
@@ -46,7 +46,7 @@ export interface TreeListRow {
   readonly drag: boolean;
   /** 行尾的状态（0.9.0）：一个底图 + 几个角标，合成在最右边一格里。不写 = 没有这一格。 */
   readonly status?: TreeListStatus;
-  /** 这一行选中、或者是现在在的这一层时，画一颗「…」（0.9.0）：点了 = cb.menu。 */
+  /** 画一颗「…」（0.9.0；0.9.1 起每一行都画，以前只在选中、现在在的这一层的行上）：点了 = cb.menu。 */
   readonly menu?: boolean;
   /** 抽屉开着（0.8.0）：这一行下面挂一个抽屉，里面由宿主填（cb.drawer）。值 = 里面的样子的记号：和上次不一样 = 库再叫一次 cb.drawer 让宿主重填；一样 = 不动（正在里面打字也不被打断）。
    *  不写 = 没有抽屉（开着的会被拿掉）。 */
@@ -215,7 +215,7 @@ export function mountTreeList(host: HTMLElement, cb: TreeListCallbacks, opts: Tr
       row.append(c);
     }
     const lit = r.marks.includes("selected") || r.marks.includes("here");
-    if (r.menu && lit && cb.menu) {
+    if (r.menu && cb.menu) {   // 0.9.1：每一行都画（user 12-14「ipad右键不方便」：不用先选中、不用长按）
       const b = document.createElement("button");
       b.type = "button"; b.className = "wbe-tree-cell wbe-tree-menu"; b.dataset.act = "menu"; b.title = T.menu ?? "…"; b.setAttribute("aria-label", T.menu ?? "…"); b.setAttribute("aria-haspopup", "menu"); b.innerHTML = iconHtml("more");
       row.append(b);

@@ -816,7 +816,7 @@ export declare interface TreeListRow {
     readonly drag: boolean;
     /** 行尾的状态（0.9.0）：一个底图 + 几个角标，合成在最右边一格里。不写 = 没有这一格。 */
     readonly status?: TreeListStatus;
-    /** 这一行选中、或者是现在在的这一层时，画一颗「…」（0.9.0）：点了 = cb.menu。 */
+    /** 画一颗「…」（0.9.0；0.9.1 起每一行都画，以前只在选中、现在在的这一层的行上）：点了 = cb.menu。 */
     readonly menu?: boolean;
     /** 抽屉开着（0.8.0）：这一行下面挂一个抽屉，里面由宿主填（cb.drawer）。值 = 里面的样子的记号：和上次不一样 = 库再叫一次 cb.drawer 让宿主重填；一样 = 不动（正在里面打字也不被打断）。
      *  不写 = 没有抽屉（开着的会被拿掉）。 */
