@@ -786,6 +786,7 @@ export interface TreeList {
     close(): void;
     // (undocumented)
     set(input: TreeListInput): void;
+    startRename(row: string): void;
 }
 
 // @public (undocumented)
@@ -799,8 +800,12 @@ export interface TreeListCallbacks {
     drop(row: string, parent: string, before: string | null): void;
     // (undocumented)
     expand(row: string, open: boolean): void;
+    menu?(row: string, anchor: HTMLElement): void;
     // (undocumented)
     rename(row: string, name: string): void;
+    status?(rows: readonly string[], how: {
+        readonly alt: boolean;
+    }): void;
     // (undocumented)
     tap(row: string, how: {
         readonly clicks: number;
@@ -857,8 +862,11 @@ export interface TreeListRow {
     // (undocumented)
     readonly label: string;
     readonly marks: readonly string[];
+    readonly menu?: boolean;
     // (undocumented)
     readonly rename: boolean;
+    // Warning: (ae-forgotten-export) The symbol "TreeListStatus" needs to be exported by the entry point index.d.ts
+    readonly status?: TreeListStatus;
     readonly unnamed?: boolean;
 }
 
@@ -868,6 +876,7 @@ export interface TreeListText {
     readonly collapse: string;
     // (undocumented)
     readonly expand: string;
+    readonly menu?: string;
     readonly mergeCopies: string;
     readonly nameField: string;
     // (undocumented)

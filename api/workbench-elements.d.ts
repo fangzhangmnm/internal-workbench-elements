@@ -736,9 +736,17 @@ export declare type TreeDrop =
 
 export declare interface TreeList {
     set(input: TreeListInput): void;
+    /** 在 row 那一行上开始改名（0.9.0；宿主从自己的菜单里叫）：那一行的 rename 是 true 才开。行没画着（滚出去了）= 先滚到看得见。 */
+    startRename(row: string): void;
     /** 钉在 row 那一行上的元素（不画东西，跟着那一行的位置走；行没了 = 不显示）。同一个列表一直是同一个元素，给宿主弹出的窗当钉子。 */
     anchor(row: string): HTMLElement;
     close(): void;
+}
+
+/** 状态那一格的一个角标：icon = 宿主 sprite 里的一个 id；corner = 挂在底图的哪个角。 */
+declare interface TreeListBadge {
+    readonly icon: string;
+    readonly corner: "top-left" | "top-right" | "bottom-left" | "bottom-right";
 }
 
 export declare interface TreeListCallbacks {
@@ -755,6 +763,13 @@ export declare interface TreeListCallbacks {
     drop(row: string, parent: string, before: string | null): void;
     /** 右键一行、手指长按一行没挪。不给 = 右键什么都不做。 */
     context?(row: string): void;
+    /** 点了一行的状态、或者按住从一行的状态划过几行（0.9.0）：rows = 划过的几行，第一个是按下的那一行，照划过的先后、不重复；alt = 按着 Alt / Option（单击时）。
+     *  划过去时每一行照什么改归宿主（一般 = 改成和第一行改完一样）。不给 = 状态只是显示。 */
+    status?(rows: readonly string[], how: {
+        readonly alt: boolean;
+    }): void;
+    /** 点了一行的「…」（0.9.0）：anchor = 那颗钮（宿主的菜单贴着它弹）。 */
+    menu?(row: string, anchor: HTMLElement): void;
     /** 填 row 那一行的抽屉（0.8.0）：el 是库建的、挂在那一行下面的空元素，宿主往里放东西（每次叫之前库先清空）。行带着 drawer 才会叫；不给 = 抽屉是空的。 */
     drawer?(row: string, el: HTMLElement): void;
 }
@@ -799,9 +814,21 @@ export declare interface TreeListRow {
     readonly cells: readonly TreeListCell[];
     readonly rename: boolean;
     readonly drag: boolean;
+    /** 行尾的状态（0.9.0）：一个底图 + 几个角标，合成在最右边一格里。不写 = 没有这一格。 */
+    readonly status?: TreeListStatus;
+    /** 这一行选中、或者是现在在的这一层时，画一颗「…」（0.9.0）：点了 = cb.menu。 */
+    readonly menu?: boolean;
     /** 抽屉开着（0.8.0）：这一行下面挂一个抽屉，里面由宿主填（cb.drawer）。值 = 里面的样子的记号：和上次不一样 = 库再叫一次 cb.drawer 让宿主重填；一样 = 不动（正在里面打字也不被打断）。
      *  不写 = 没有抽屉（开着的会被拿掉）。 */
     readonly drawer?: string;
+}
+
+/** 行尾的状态（0.9.0）：底图 icon（dim = 画淡），角标照给的先后叠上去；label = 悬停提示和读屏的字（纯文字）。 */
+declare interface TreeListStatus {
+    readonly icon: string;
+    readonly dim?: boolean;
+    readonly badges: readonly TreeListBadge[];
+    readonly label: string;
 }
 
 /** 列表上给人看的字（库里不带默认文字；都是纯文字，库转义）。 */
@@ -816,6 +843,8 @@ export declare interface TreeListText {
     readonly spreadCopies: string;
     /** 没起名的那一行悬停提示里跟在名字后面的一句。 */
     readonly unnamedSuffix: string;
+    /** 「…」那颗钮的悬停提示（0.9.0；不给 = 「…」）。 */
+    readonly menu?: string;
 }
 
 export declare interface TreeRow {

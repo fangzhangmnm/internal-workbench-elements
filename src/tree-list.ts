@@ -14,11 +14,20 @@
 //   一行下面可以挂一个抽屉（行的 drawer）。抽屉里装什么归宿主：库建一个空元素交给 cb.drawer 去填，不认识里面的东西；高度由里面的东西撑开，库量（ResizeObserver），
 //   变了就重新摆。行的位置因此不再是 i × 行高：每一行的顶照前面的行和抽屉累计（tops），看得见的那一段照它二分找。行本身照旧一样高（rowHeight）。
 //   抽屉一直挂着（不随滚动换），开几个归宿主；点、拖、右键都不归抽屉里的东西（库只管行上的手势）。
+// 0.9.0（2026-12-14，Claude Opus 5.5；三维大纲窗，user：「层级的右边小按钮占的空间太多了」「改名可以收到...里面吧」「眼睛和锁能不能合租一个图标」
+//   → 定的：「甲 + 页头三选一 + 划过去批量改 + Alt+点眼睛 solo。tentative，做」）：
+//   · 行尾的「状态」（行的 status）：一个底图 + 几个角标（底图下角挂的小图标，底图在角标的位置挖一个洞），合成在一格里；底图、角标是什么、什么意思归宿主。
+//   · 点状态 / 按住划过几行的状态 = cb.status(划过的几行, { alt })：第一行是按下的那一行，照什么改归宿主（一次划完只交一次 = 宿主落成一步）。
+//   · 「…」（行的 menu）：选中、现在在这一层的行上画一颗「…」，点了 = cb.menu(行, 那颗钮)，菜单归宿主；宿主给了 cb.menu = 不再画改名的笔，改名由宿主叫 startRename(行)。
 // 没做的：键盘上下走。
 import { iconHtml } from "./icon.ts";
 import { attachTreeDrag, rowAtTops, type TreeDrop } from "./tree-drag.ts";
 
 export interface TreeListCell { readonly id: string; readonly icon: string; readonly label: string; /** 开着的样子（锁着、锁定了选择……）：画实一点。不写 = 平常的样子。 */ readonly on?: boolean }
+/** 状态那一格的一个角标：icon = 宿主 sprite 里的一个 id；corner = 挂在底图的哪个角。 */
+export interface TreeListBadge { readonly icon: string; readonly corner: "top-left" | "top-right" | "bottom-left" | "bottom-right" }
+/** 行尾的状态（0.9.0）：底图 icon（dim = 画淡），角标照给的先后叠上去；label = 悬停提示和读屏的字（纯文字）。 */
+export interface TreeListStatus { readonly icon: string; readonly dim?: boolean; readonly badges: readonly TreeListBadge[]; readonly label: string }
 export interface TreeListRow {
   readonly id: string;
   readonly depth: number;
@@ -35,6 +44,10 @@ export interface TreeListRow {
   readonly cells: readonly TreeListCell[];
   readonly rename: boolean;
   readonly drag: boolean;
+  /** 行尾的状态（0.9.0）：一个底图 + 几个角标，合成在最右边一格里。不写 = 没有这一格。 */
+  readonly status?: TreeListStatus;
+  /** 这一行选中、或者是现在在的这一层时，画一颗「…」（0.9.0）：点了 = cb.menu。 */
+  readonly menu?: boolean;
   /** 抽屉开着（0.8.0）：这一行下面挂一个抽屉，里面由宿主填（cb.drawer）。值 = 里面的样子的记号：和上次不一样 = 库再叫一次 cb.drawer 让宿主重填；一样 = 不动（正在里面打字也不被打断）。
    *  不写 = 没有抽屉（开着的会被拿掉）。 */
   readonly drawer?: string;
@@ -54,6 +67,11 @@ export interface TreeListCallbacks {
   drop(row: string, parent: string, before: string | null): void;
   /** 右键一行、手指长按一行没挪。不给 = 右键什么都不做。 */
   context?(row: string): void;
+  /** 点了一行的状态、或者按住从一行的状态划过几行（0.9.0）：rows = 划过的几行，第一个是按下的那一行，照划过的先后、不重复；alt = 按着 Alt / Option（单击时）。
+   *  划过去时每一行照什么改归宿主（一般 = 改成和第一行改完一样）。不给 = 状态只是显示。 */
+  status?(rows: readonly string[], how: { readonly alt: boolean }): void;
+  /** 点了一行的「…」（0.9.0）：anchor = 那颗钮（宿主的菜单贴着它弹）。 */
+  menu?(row: string, anchor: HTMLElement): void;
   /** 填 row 那一行的抽屉（0.8.0）：el 是库建的、挂在那一行下面的空元素，宿主往里放东西（每次叫之前库先清空）。行带着 drawer 才会叫；不给 = 抽屉是空的。 */
   drawer?(row: string, el: HTMLElement): void;
 }
@@ -69,6 +87,8 @@ export interface TreeListText {
   readonly spreadCopies: string;
   /** 没起名的那一行悬停提示里跟在名字后面的一句。 */
   readonly unnamedSuffix: string;
+  /** 「…」那颗钮的悬停提示（0.9.0；不给 = 「…」）。 */
+  readonly menu?: string;
 }
 export interface TreeListOpts {
   readonly text: TreeListText;
@@ -79,6 +99,8 @@ export interface TreeListOpts {
 }
 export interface TreeList {
   set(input: TreeListInput): void;
+  /** 在 row 那一行上开始改名（0.9.0；宿主从自己的菜单里叫）：那一行的 rename 是 true 才开。行没画着（滚出去了）= 先滚到看得见。 */
+  startRename(row: string): void;
   /** 钉在 row 那一行上的元素（不画东西，跟着那一行的位置走；行没了 = 不显示）。同一个列表一直是同一个元素，给宿主弹出的窗当钉子。 */
   anchor(row: string): HTMLElement;
   close(): void;
@@ -88,6 +110,9 @@ const ROW_PAD = 4, INDENT = 14, CARET_W = 24;   // 行左边距 / 一层缩进 /
 const MARK_CLASS: Readonly<Record<string, string>> = { selected: "is-selected", here: "is-here", hidden: "is-hidden", band: "in-band" };
 /** 闪一下多久（毫秒），和 workbench-elements.css 里 .wbe-tree-row.is-fresh 的动画一样长。 */
 const FLASH_MS = 1200;
+/** 状态那一格：角标的中心在底图（18 × 18，格子里 6, 6 起）里的位置、挖的洞多大（像素；和 css 的 .wbe-tree-badge 一起改）。 */
+const BADGE_AT: Readonly<Record<TreeListBadge["corner"], string>> = { "bottom-right": "16px 16px", "bottom-left": "2px 16px", "top-right": "16px 2px", "top-left": "2px 2px" };
+const BADGE_HOLE = 7.5;
 /** 看得见的那一段上下各多画几行（滚得快时不露白）。 */
 const OVERSCAN = 8;
 
@@ -189,7 +214,13 @@ export function mountTreeList(host: HTMLElement, cb: TreeListCallbacks, opts: Tr
       c.type = "button"; c.className = "wbe-tree-count"; c.dataset.act = "count"; c.textContent = `×${r.count.n}`; c.setAttribute("aria-expanded", String(r.count.open)); c.title = r.count.open ? T.mergeCopies : T.spreadCopies;
       row.append(c);
     }
-    if (r.rename && (r.marks.includes("selected") || r.marks.includes("here"))) {
+    const lit = r.marks.includes("selected") || r.marks.includes("here");
+    if (r.menu && lit && cb.menu) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "wbe-tree-cell wbe-tree-menu"; b.dataset.act = "menu"; b.title = T.menu ?? "…"; b.setAttribute("aria-label", T.menu ?? "…"); b.setAttribute("aria-haspopup", "menu"); b.innerHTML = iconHtml("more");
+      row.append(b);
+    }
+    if (r.rename && lit && !cb.menu) {
       const b = document.createElement("button");
       b.type = "button"; b.className = "wbe-tree-cell"; b.dataset.act = "rename"; b.title = T.rename; b.innerHTML = iconHtml("rename");
       row.append(b);
@@ -200,8 +231,55 @@ export function mountTreeList(host: HTMLElement, cb: TreeListCallbacks, opts: Tr
       if (cell.on !== undefined) b.setAttribute("aria-pressed", String(cell.on));
       row.append(b);
     }
+    if (r.status) row.append(statusElement(r.status, sweep !== null && sweep.rows.includes(r.id)));
     return row;
   }
+  /** 状态那一格：底图 + 角标（每个角标下面垫一个底色小圆点，样子在 css 的 .wbe-tree-badge）。 */
+  function statusElement(st: TreeListStatus, swept: boolean): HTMLElement {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = `wbe-tree-status${st.dim ? " is-dim" : ""}${swept ? " is-swept" : ""}`; b.dataset.act = "status"; b.title = st.label; b.setAttribute("aria-label", st.label);
+    b.innerHTML = `<span class="wbe-tree-status-base">${iconHtml(st.icon)}</span>` + st.badges.map((x) => `<span class="wbe-tree-badge is-${x.corner}">${iconHtml(x.icon)}</span>`).join("");
+    if (st.badges.length) {   // 底图上角标的位置挖一个洞（不垫底色：行的底色各种各样，垫一块会露出来）
+      const base = b.firstElementChild as HTMLElement, holes = st.badges.map((x) => `radial-gradient(circle ${BADGE_HOLE}px at ${BADGE_AT[x.corner]}, transparent 98%, #000 100%)`).join(", ");
+      base.style.setProperty("mask-image", holes); base.style.setProperty("-webkit-mask-image", holes);
+      base.style.setProperty("mask-composite", "intersect"); base.style.setProperty("-webkit-mask-composite", "source-in");
+    }
+    return b;
+  }
+
+  /** 划过去批量改：按下在一行的状态上，挪过别的行的状态，松手交一次。 */
+  let sweep: { readonly id: number; readonly rows: string[]; readonly alt: boolean } | null = null;
+  const statusRowAt = (x: number, y: number): string | null => {
+    const el = document.elementFromPoint?.(x, y)?.closest<HTMLElement>('[data-act="status"]');
+    return el && host.contains(el) ? rowOf(el)?.id ?? null : null;
+  };
+  const onStatusDown = (e: PointerEvent): void => {
+    if (sweep || e.button !== 0 || !cb.status) return;
+    const btn = (e.target as Element | null)?.closest<HTMLElement>('[data-act="status"]'), row = rowOf(btn ?? null);
+    if (!btn || !row) return;
+    e.preventDefault(); e.stopPropagation();
+    sweep = { id: e.pointerId, rows: [row.id], alt: e.altKey };
+    btn.classList.add("is-swept");
+  };
+  const onStatusMove = (e: PointerEvent): void => {
+    if (!sweep || e.pointerId !== sweep.id) return;
+    const id = statusRowAt(e.clientX, e.clientY);
+    if (id === null || sweep.rows.includes(id)) return;
+    sweep.rows.push(id);
+    rowsEl.querySelector<HTMLElement>(`.wbe-tree-row[data-key="${CSS.escape(id)}"] [data-act="status"]`)?.classList.add("is-swept");
+  };
+  const onStatusUp = (e: PointerEvent): void => {
+    if (!sweep || e.pointerId !== sweep.id) return;
+    const s = sweep;
+    sweep = null;
+    for (const el of rowsEl.querySelectorAll(".wbe-tree-status.is-swept")) el.classList.remove("is-swept");
+    if (e.type === "pointercancel") return;
+    cb.status?.(s.rows, { alt: s.alt && s.rows.length === 1 });
+  };
+  host.addEventListener("pointerdown", onStatusDown, true);
+  window.addEventListener("pointermove", onStatusMove);
+  window.addEventListener("pointerup", onStatusUp);
+  window.addEventListener("pointercancel", onStatusUp);
 
   function placePin(): void {
     const i = pinned === null ? undefined : indexById.get(pinned);
@@ -270,6 +348,8 @@ export function mountTreeList(host: HTMLElement, cb: TreeListCallbacks, opts: Tr
     if (act === "count") { cb.count(row.id); return; }
     if (act === "cell") { cb.cell(row.id, target!.closest<HTMLElement>("[data-cell]")!.dataset.cell!); return; }
     if (act === "rename") { startRename(row, el); return; }
+    if (act === "menu") { cb.menu?.(row.id, target!.closest<HTMLElement>("[data-act]")!); return; }
+    if (act === "status") { if (e.detail === 0) cb.status?.([row.id], { alt: e.altKey }); return; }   // 指针的点、划都在 pointer 那一段交过了；这里只收键盘（回车、空格）
     cb.tap(row.id, { clicks: e.detail || 1, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey });
   };
   const onMenu = (e: MouseEvent): void => {
@@ -295,8 +375,16 @@ export function mountTreeList(host: HTMLElement, cb: TreeListCallbacks, opts: Tr
       render();
     },
     anchor(row) { pinned = row; placePin(); return pin; },
+    startRename(row) {
+      const i = indexById.get(row), r = i === undefined ? undefined : input.rows[i];
+      if (!r || !r.rename || renaming !== null) return;
+      let el = rowsEl.querySelector<HTMLElement>(`.wbe-tree-row[data-key="${CSS.escape(row)}"]`);
+      if (!el) { scrollTo = row; render(); el = rowsEl.querySelector<HTMLElement>(`.wbe-tree-row[data-key="${CSS.escape(row)}"]`); }
+      if (el) startRename(r, el);
+    },
     close() {
-      flashing.clear(); detach(); ro?.disconnect(); drawerRo?.disconnect(); drawers.clear();
+      flashing.clear(); detach(); ro?.disconnect(); drawerRo?.disconnect(); drawers.clear(); sweep = null;
+      host.removeEventListener("pointerdown", onStatusDown, true); window.removeEventListener("pointermove", onStatusMove); window.removeEventListener("pointerup", onStatusUp); window.removeEventListener("pointercancel", onStatusUp);
       scroller.removeEventListener("scroll", onScroll); host.removeEventListener("click", onClick); host.removeEventListener("contextmenu", onMenu);
       host.replaceChildren(); host.classList.remove("wbe-tree"); host.removeAttribute("role"); host.style.height = "";
     },
