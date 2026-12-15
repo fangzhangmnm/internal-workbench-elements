@@ -661,6 +661,7 @@ export interface SelectFieldOpts {
     items: () => SelectItem[];
     // (undocumented)
     onChange: (v: string) => void;
+    topTabs?: boolean;
     value: () => string;
 }
 
@@ -686,6 +687,12 @@ export interface SelectItem {
 
 // @public
 export function selectMenuItems(items: readonly SelectItem[], cur: string): PopupMenuItem[];
+
+// @public
+export function selectTabPages(items: readonly SelectItem[], cur: string, last?: string): {
+    pages: SelectItem[];
+    page: string | undefined;
+};
 
 // @public
 export function selectTreePath(items: readonly SelectItem[], v: string): string[];

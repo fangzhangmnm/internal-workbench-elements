@@ -23,7 +23,7 @@ export {
   raiseFloatingWindow, joinFloatingWindowStack, floatingWindowStack,
   type FloatingWindowsConfig, type FloatingWindowSpec, type FloatingWindowHandle, type FloatingWindowGuest, type FloatingWindowShell, type PanelPos,
 } from "./float-window.ts";
-export { mountSelectField, createSelectField, selectMenuItems, selectTreeRows, selectTreePath, findSelectLeaf, type SelectTreeRow, type SelectItem, type SelectFace, type SelectFieldOpts, type SelectField } from "./select-field.ts";
+export { mountSelectField, createSelectField, selectMenuItems, selectTreeRows, selectTreePath, selectTabPages, findSelectLeaf, type SelectTreeRow, type SelectItem, type SelectFace, type SelectFieldOpts, type SelectField } from "./select-field.ts";
 // 0.4.0（2026-11-12，Claude Opus 5.5；MoonSinger 施工单 13-0 / 13-3，user 批的那一次小号）：第七件页签条、第八件面板外壳、第九件一项一行 + 小标记展开。
 export { createTabStrip, type TabSpec, type TabStripOpts, type TabStrip } from "./tab-strip.ts";
 export { openPanelShell, type PanelButton, type PanelShellOpts, type PanelShell } from "./panel-shell.ts";

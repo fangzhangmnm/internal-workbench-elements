@@ -620,6 +620,8 @@ export declare interface SelectFieldOpts {
     ariaLabel?: string;
     /** 钮面档（见文件头）；默认 label。 */
     face?: SelectFace;
+    /** 0.9.3：分类树的第一级画成弹层顶上的一排页签（见文件头）；默认 false。 */
+    topTabs?: boolean;
 }
 
 /** 一项：value = 宿主的值；label = 全名（弹层里写的）；short = 定宽钮面的缩写；icon = sprite 的 symbol id；group = 组名（换了就插组标题）。
@@ -638,6 +640,12 @@ export declare interface SelectItem {
 
 /** 一组项 + 当前值 → 弹层的项（换组插一行组标题；当前项打勾）。纯函数。 */
 export declare function selectMenuItems(items: readonly SelectItem[], cur: string): PopupMenuItem[];
+
+/** 页签那一档：哪几页（第一级里有叶子的那几项）、打开时停在哪一页。cur 在哪一页就停哪一页；不在树里 = last（不是一页了 = 第一页）。纯函数。 */
+export declare function selectTabPages(items: readonly SelectItem[], cur: string, last?: string): {
+    pages: SelectItem[];
+    page: string | undefined;
+};
 
 /** value = v 的那一项所在的各级分类的 value（外层在前）；不在树里 = []。 */
 export declare function selectTreePath(items: readonly SelectItem[], v: string): string[];

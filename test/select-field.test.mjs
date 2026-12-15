@@ -114,3 +114,15 @@ test("[select-field 分类树] 钮面 = 树里那一项的名字（分类的名�
   eq(label(), "PSP");
   v = "vga"; f.refresh(); eq(label(), "VGA 显示器");
 }));
+
+// 第一级做成页签（0.9.3，2026-12-14 Claude Opus 5.5；三维屏幕和画风工单第 23 件）
+const { selectTabPages } = await import("../src/select-field.ts");
+test("[select-field 页签] 哪几页 = 第一级里有叶子的；打开时停在现在选着的那一项所在的那一页；不在树里 = 上次那一页，再不行 = 第一页", () => {
+  const t = selectTabPages(TREE, "psp");
+  eq(t.pages.map((p) => p.value).join(" "), "none c:console c:pc", "空分类不出页签；第一级的叶子也是一页");
+  eq(t.page, "c:console", "PSP 在游戏机那一页");
+  eq(selectTabPages(TREE, "none").page, "none", "第一级的叶子选着 = 停在它自己那一页");
+  eq(selectTabPages(TREE, "nope", "c:pc").page, "c:pc", "不在树里 = 上次那一页");
+  eq(selectTabPages(TREE, "nope", "c:phone").page, "none", "上次那一页现在不是一页了 = 第一页");
+  eq(selectTabPages(TREE, "nope").page, "none");
+});
