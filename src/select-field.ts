@@ -29,6 +29,7 @@
 //   下面只画这一页的分类树（这一项的孩子，从第 0 层缩进起）。第一级里的叶子也是一页，页里只有它自己那一行（点页签不选东西，
 //   选东西永远是点行；键盘在页签上左右挪也不会误选）。打开时停在现在选着的那一项所在的那一页；不在树里 = 上次停的那一页（没有 = 第一页）。
 //   页签上的字用第一级那一项的 short（没有 = label），全名在悬停提示里。没有能选的叶子的第一级不出页签。
+//   页签放不下 = 收进末尾一颗「»」（0.9.5，页签条的 more；现在那一页永远露着）。
 //   topTabs 不写 / false = 和 0.9.2 一模一样；树里一项都不带 children 时 topTabs 不起作用（那是平的下拉）。
 
 import { togglePopupMenu, openAdoptedPopup, type PopupBand, type PopupMenuHandle, type PopupMenuItem } from "./popup-menu.ts";
@@ -51,8 +52,9 @@ export interface SelectFieldOpts {
   ariaLabel?: string;
   /** 钮面档（见文件头）；默认 label。 */
   face?: SelectFace;
-  /** 0.9.3：分类树的第一级画成弹层顶上的一排页签（见文件头）；默认 false。 */
-  topTabs?: boolean;
+  /** 0.9.3：分类树的第一级画成弹层顶上的一排页签（见文件头）；默认 false。
+   *  0.9.5：页签放不下收进末尾一颗「»」（页签条的 more）；写成 { moreTitle } = 「»」的悬停提示和读屏名（纯文字；true = 没有提示）。 */
+  topTabs?: boolean | { moreTitle: string };
 }
 export interface SelectField {
   readonly el: HTMLElement;
@@ -231,6 +233,7 @@ export function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): Select
     // 页签那一档：顶上一排页签，下面一层装行；不是这一档 = 行直接画进 box
     let page: string | undefined;
     let list: HTMLElement = box;
+    let layoutTabs = (): void => {};
     if (opts.topTabs) {
       const t = selectTabPages(opts.items(), opts.value(), lastPage);
       page = lastPage = t.page;
@@ -238,7 +241,9 @@ export function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): Select
       const strip = createTabStrip({
         tabs: t.pages.map((p) => ({ id: p.value, label: p.short ?? p.label, title: p.label })), current: page ?? "",
         onPick: (id) => { page = lastPage = id; draw(); tree?.refresh(); },
+        more: { title: typeof opts.topTabs === "object" ? opts.topTabs.moreTitle : "", band: opts.band ?? "menu" },
       });
+      layoutTabs = () => strip.layout();
       list = document.createElement("div"); list.className = "wbe-tree-select-page"; list.setAttribute("role", "tabpanel");
       box.append(strip.el, list);
     }
@@ -287,6 +292,7 @@ export function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): Select
     });
     tree = h;
     draw();   // 挂上之后再聚焦一次（假 DOM / 刚进页面时第一次聚焦不到）
+    layoutTabs();   // 露出来了才量得到宽度
   };
   const onClick = (e: Event) => {
     e.stopPropagation();

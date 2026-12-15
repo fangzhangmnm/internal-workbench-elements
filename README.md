@@ -84,6 +84,7 @@ f.dispose();
 > 2026-11-12 Claude Opus 5.5（MoonSinger小弟）。MoonSinger 施工单 13-0 / 13-3（user 批的那一次小号）；写歌软件的设置、页面设置、「这首歌」三处共用。
 > WeebPaint、CatsUp 改用这几件不在这一刀里，等它们自己的会话碰到再换。
 
+- **页签条放不下收进「»」（0.9.5 起，`more: { title, band? }`）**：给了 = 页签照字的宽度排（不平分、不截字），放不下从末尾往前藏、现在那一页永远露着，末尾一颗「»」点开列出藏起来的几页；不横着滚；条变宽变窄自己重排，刚露出来时宿主叫 `layout()`。纯函数 `tabsThatFit`。下拉第一级的页签（`topTabs`）一律开着它。来历 = 三维浮窗标题栏的「»」，搬进来两处共用。页签的皮（真的 tab 那种样子）归宿主。added 2026-12-14 by Claude Opus 5.5
 - **页签条** `createTabStrip({ tabs, current, onPick })`：一排平分的格子，图标在上、小字在下，没有边框，选中的一块底色；永远一排（字放不下省略号，全名在 `title` / 读屏名里）；一格点击高度 ≥ 44 px；左右键 / Home / End 挪。只认「哪几页、图标和字、现在哪页、点了告诉宿主」——换页、记住停在哪页归宿主。`set` / `update` 不回调。
 - **面板外壳** `openPanelShell({ title, tabs?, content, buttons, closeId?, onButton?, onClose, width?, mount? })`：遮罩 + 卡片（标题 / 页签条 / 能滚的一层 / 底下一排钮）。点遮罩 = 按下和松手都在遮罩上才关；输入法组字时的 Esc 不关；焦点不出壳（Tab 绕圈）；人点页签换页 = 先回顶再告诉宿主。开着的时候不能换标题和钮（换语言 = 宿主关了重开）。库里不带默认文字。滚动层 `scroller` 归壳，`setContent` 只换宿主那一块。关的两条路：人关（`closeId` 钮 / 点遮罩 / Esc）= 先拆掉再回 `onClose` 一次；宿主 `close()` = 拆掉不回调；都能重复调；关了焦点回到打开前那个元素。层级 = 宿主的 `--z-modal`；壳里的下拉宿主传 `band: "modal"`。
 - **一项一行** `settingRowHtml({ label | labelHtml, controlHtml?, notes?, belowHtml?, attrs? })` + `wireSettingRows(root)`：名字后面几个小标记（`RowNote`，如「?」这是什么、「©」版权和使用规则；是字不是图标），点一个 = 这一行下面展开那一段，同一行一次只开一段。两个标记并排时各自的点击区不互相盖。`attrs` 是名字 → 值的表（值库转义，名字只许字母数字和 -）。

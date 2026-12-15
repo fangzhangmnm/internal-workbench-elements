@@ -25,7 +25,7 @@ export {
 } from "./float-window.ts";
 export { mountSelectField, createSelectField, selectMenuItems, selectTreeRows, selectTreePath, selectTabPages, findSelectLeaf, type SelectTreeRow, type SelectItem, type SelectFace, type SelectFieldOpts, type SelectField } from "./select-field.ts";
 // 0.4.0（2026-11-12，Claude Opus 5.5；MoonSinger 施工单 13-0 / 13-3，user 批的那一次小号）：第七件页签条、第八件面板外壳、第九件一项一行 + 小标记展开。
-export { createTabStrip, type TabSpec, type TabStripOpts, type TabStrip } from "./tab-strip.ts";
+export { createTabStrip, tabsThatFit, type TabSpec, type TabStripOpts, type TabStrip } from "./tab-strip.ts";
 export { openPanelShell, type PanelButton, type PanelShellOpts, type PanelShell } from "./panel-shell.ts";
 export { settingRowHtml, wireSettingRows, type RowNote, type SettingRowOpts } from "./setting-row.ts";
 // 0.5.0（2026-12-07，Claude Opus 5.5；CatsUp 层级窗口，user 11-11 批的那一次小号、12-07「搬」）：第十件树形列表（只画看得见的行、拖、右键、钉子）+ 它的拖拽。

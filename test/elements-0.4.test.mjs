@@ -180,3 +180,12 @@ test("[setting-row] 窄宽度：行能折、名字不缩到比自己的字还窄
   const ctl = rule(".wbe-row-ctl");
   assert(/max-width:\s*100%/.test(ctl) && !/62%/.test(ctl) && /margin-left:\s*auto/.test(ctl), "控件能占满一整行、换行后靠右");
 });
+
+// 0.9.5：页签条放不下收进「»」（2026-12-14 Claude Opus 5.5）
+const { tabsThatFit } = await import("../src/tab-strip.ts");
+test("[tab-strip »] 放得下全露；放不下从末尾往前藏、给「»」留地方；现在那一页永远露着", () => {
+  const show = (r) => r.map((x) => (x ? "1" : "0")).join("");
+  eq(show(tabsThatFit([40, 40, 40], 120, 20, 0)), "111", "刚好放得下");
+  eq(show(tabsThatFit([40, 40, 40, 40], 120, 20, 0)), "1100", "四格放三格的地方，还要留「»」= 露两格");
+  eq(show(tabsThatFit([40, 40, 40, 40], 120, 20, 3)), "1001", "现在那一页在末尾 = 不藏它，往前藏别的");
+});

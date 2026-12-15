@@ -661,7 +661,9 @@ export interface SelectFieldOpts {
     items: () => SelectItem[];
     // (undocumented)
     onChange: (v: string) => void;
-    topTabs?: boolean;
+    topTabs?: boolean | {
+        moreTitle: string;
+    };
     value: () => string;
 }
 
@@ -745,10 +747,14 @@ export interface TabSpec<Id extends string = string> {
     title?: string;
 }
 
+// @public
+export function tabsThatFit(widths: readonly number[], room: number, moreWidth: number, current: number): boolean[];
+
 // @public (undocumented)
 export interface TabStrip<Id extends string = string> {
     dispose(): void;
     readonly el: HTMLElement;
+    layout(): void;
     set(id: Id): void;
     update(tabs: readonly TabSpec<Id>[], current?: Id): void;
 }
@@ -757,6 +763,10 @@ export interface TabStrip<Id extends string = string> {
 export interface TabStripOpts<Id extends string = string> {
     // (undocumented)
     current: Id;
+    more?: {
+        title: string;
+        band?: PopupBand;
+    };
     onPick(id: Id): void;
     // (undocumented)
     tabs: readonly TabSpec<Id>[];

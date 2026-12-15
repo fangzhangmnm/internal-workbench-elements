@@ -620,8 +620,11 @@ export declare interface SelectFieldOpts {
     ariaLabel?: string;
     /** 钮面档（见文件头）；默认 label。 */
     face?: SelectFace;
-    /** 0.9.3：分类树的第一级画成弹层顶上的一排页签（见文件头）；默认 false。 */
-    topTabs?: boolean;
+    /** 0.9.3：分类树的第一级画成弹层顶上的一排页签（见文件头）；默认 false。
+     *  0.9.5：页签放不下收进末尾一颗「»」（页签条的 more）；写成 { moreTitle } = 「»」的悬停提示和读屏名（纯文字；true = 没有提示）。 */
+    topTabs?: boolean | {
+        moreTitle: string;
+    };
 }
 
 /** 一项：value = 宿主的值；label = 全名（弹层里写的）；short = 定宽钮面的缩写；icon = sprite 的 symbol id；group = 组名（换了就插组标题）。
@@ -698,6 +701,9 @@ export declare interface TabSpec<Id extends string = string> {
     title?: string;
 }
 
+/** 放不下时藏哪几格：宽度（照先后）、条能放多宽、「»」多宽、现在那一页是第几格 → 每一格露不露。从末尾往前藏，现在那一页不藏。纯函数。 */
+export declare function tabsThatFit(widths: readonly number[], room: number, moreWidth: number, current: number): boolean[];
+
 export declare interface TabStrip<Id extends string = string> {
     /** `<div class="wbe-tabs" role="tablist">`：宿主放到哪里由宿主定（面板外壳会放在标题下面）。 */
     readonly el: HTMLElement;
@@ -705,6 +711,8 @@ export declare interface TabStrip<Id extends string = string> {
     set(id: Id): void;
     /** 页变了（多一页 / 少一页 / 换了界面语言）：整排重画；current 不给 = 留在原来那一页（不在了 = 第一页）。不回调。 */
     update(tabs: readonly TabSpec<Id>[], current?: Id): void;
+    /** 0.9.5：照现在的宽度重排一次（给了 more 才有用；条刚露出来时叫）。 */
+    layout(): void;
     /** 拆掉监听、从页面上拿掉。 */
     dispose(): void;
 }
@@ -714,6 +722,11 @@ export declare interface TabStripOpts<Id extends string = string> {
     current: Id;
     /** 人点了一格（或用左右键挪到）= 告诉宿主；库先把那一格亮起来再回调。点已经亮着的那一格不回调。 */
     onPick(id: Id): void;
+    /** 0.9.5：放不下收进「»」（见文件头）。title = 「»」的悬停提示和读屏名（纯文字）；band = 列出藏起来的几页的弹层压在哪一层（缺省 menu）。 */
+    more?: {
+        title: string;
+        band?: PopupBand;
+    };
 }
 
 export declare function toggleAdoptedPopup(el: HTMLElement, opts: AdoptedPopupOpts): PopupMenuHandle | null;
