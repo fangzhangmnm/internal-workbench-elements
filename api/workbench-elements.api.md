@@ -137,7 +137,7 @@ export interface ColorWheelOpts {
     getColor: () => string;
     // (undocumented)
     names?: ColorWheelNames;
-    onPick: (hex: string) => void;
+    onPick: (hex: string, changing: boolean) => void;
     onPickRequest?: () => void;
     pickIcon?: string;
     // (undocumented)

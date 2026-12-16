@@ -149,3 +149,16 @@ test("[color-wheel] 拆干净：三个子节点拿走、监听摘掉、输入联
   eq(host.childNodes.length, 0); eq(docListeners(), 0); eq(body.childNodes.length, 0);
   eq(p.pad.listenerCount() + p.hue.listenerCount() + p.input.listenerCount(), 0, "方块、色相条、输入框上的监听");
 }));
+
+test("[color-wheel] 0.9.7：拖着 = 手还没松，松手（含系统打断）再交一次定了；键盘每一下都是定了", () => withDom(() => {
+  const host = node(), picks = [];
+  const w = mountColorWheel(host, { getColor: () => "#ff0000", onPick: (h, changing) => picks.push([h, changing]), text: TEXT });
+  const p = parts(host), flags = () => picks.splice(0).map((x) => x[1]).join(",");
+  p.pad.fire("pointerdown", down(0, 0)); p.pad.fire("pointermove", down(0, 100)); p.pad.fire("pointerup", down(0, 100));
+  eq(flags(), "true,true,false");
+  p.hue.fire("pointerdown", down(100, 5)); p.hue.fire("pointercancel", down(100, 5));
+  eq(flags(), "true,false");
+  p.hue.fire("keydown", { key: "ArrowRight" });
+  eq(flags(), "false");
+  w.unmount();
+}));

@@ -29,8 +29,8 @@ export interface ColorWheelNames {
 export interface ColorWheelOpts {
   /** 挂上去那一刻的颜色。 */
   getColor: () => string;
-  /** 人改了颜色（拖、键盘、输入框、选了色词）。 */
-  onPick: (hex: string) => void;
+  /** 人改了颜色（拖、键盘、输入框、选了色词）。changing = 手还没松（方块、色相条拖着，0.9.7 起）；松手那一下再交一次 false。键盘、输入框、色词每一下都是 false。 */
+  onPick: (hex: string, changing: boolean) => void;
   /** 点了吸管钮（宿主进一次性取样）。不给 = 不画吸管钮。 */
   onPickRequest?: () => void;
   text: ColorWheelText;
@@ -105,25 +105,27 @@ export function mountColorWheel(el: HTMLElement, opts: ColorWheelOpts): ColorWhe
   /** 输入框里的字拉回现在的颜色（正在里面打字时不动：打到一半的字留着，失焦 / Esc 再弹回）。 */
   function showText(): void { if (document.activeElement !== input) input.value = hexText; }
 
-  // 里面产生了新的颜色：更新预览和输入框、记下刚吐出去的、吐出去
-  function commit(): void {
+  // 里面产生了新的颜色：更新预览和输入框、记下刚吐出去的、吐出去。changing = 手还没松（拖着）
+  function commit(changing = false): void {
     const out = hex();
     hexText = out;
     lastEmitted = out;
     draw();
     input.value = out;
-    opts.onPick(out);
+    opts.onPick(out, changing);
   }
   function adopt(next: string): void { const d = hexToHsv(next); hsv.h = d.h; hsv.s = d.s; hsv.v = d.v; }
 
   const drags: DragValueHandle[] = [
     attachDragValue(pad, {
       getValue: () => ({ x: hsv.s, y: 1 - hsv.v }),
-      onDrag: (x, y) => { hsv.s = x; hsv.v = 1 - y; commit(); },
+      onDrag: (x, y) => { hsv.s = x; hsv.v = 1 - y; commit(true); },
+      onCommit: () => commit(),
     }),
     attachDragValue(hue, {
       getValue: () => ({ x: hsv.h / 360, y: 0 }),
-      onDrag: (x) => { hsv.h = Math.round(x * 360); commit(); },
+      onDrag: (x) => { hsv.h = Math.round(x * 360); commit(true); },
+      onCommit: () => commit(),
     }),
   ];
   let sense: InputSenseHandle | null = null;

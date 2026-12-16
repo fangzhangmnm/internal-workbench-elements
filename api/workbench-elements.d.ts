@@ -106,8 +106,8 @@ export declare interface ColorWheelNames {
 export declare interface ColorWheelOpts {
     /** 挂上去那一刻的颜色。 */
     getColor: () => string;
-    /** 人改了颜色（拖、键盘、输入框、选了色词）。 */
-    onPick: (hex: string) => void;
+    /** 人改了颜色（拖、键盘、输入框、选了色词）。changing = 手还没松（方块、色相条拖着，0.9.7 起）；松手那一下再交一次 false。键盘、输入框、色词每一下都是 false。 */
+    onPick: (hex: string, changing: boolean) => void;
     /** 点了吸管钮（宿主进一次性取样）。不给 = 不画吸管钮。 */
     onPickRequest?: () => void;
     text: ColorWheelText;

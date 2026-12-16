@@ -124,7 +124,7 @@ import { mountColorWheel, createColorNames } from "@internal/workbench-elements"
 const names = createColorNames(colorsJson);            // 色表的数据 = 家族色彩库 `20260730 Colors` 的 colors.json，宿主自己 pull、自己装载；没有 = 不传 names
 const wheel = mountColorWheel(bodyEl, {
   getColor: () => current(),                           // 挂上去那一刻的颜色（"#rrggbb"）
-  onPick: (hex) => setCurrent(hex),                    // 人改了颜色（拖、键盘、输入框、选了色词）
+  onPick: (hex, changing) => setCurrent(hex, changing), // 人改了颜色（拖、键盘、输入框、选了色词）；changing = 手还没松，松手再交一次 false（0.9.7 起，不用可以不接）
   onPickRequest: () => enterPickOnce(),                // 可以不给：不给 = 不画吸管钮
   text: { svPad: "饱和度 / 明度面板", hue: "色相", hex: "HEX", pick: "吸色" },
   names,
