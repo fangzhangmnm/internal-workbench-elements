@@ -117,13 +117,6 @@ export interface ColorRamp {
     stops: RampStop[];
 }
 
-// @public (undocumented)
-export interface ColorWheelHandle {
-    setColor(hex: string): void;
-    // (undocumented)
-    unmount(): void;
-}
-
 // @public
 export interface ColorWheelNames {
     // (undocumented)
@@ -132,12 +125,10 @@ export interface ColorWheelNames {
     search(query: string): ColorNameHit[];
 }
 
-// @public (undocumented)
-export interface ColorWheelOpts {
-    getColor: () => string;
+// @public
+export interface ColorWheelOpts extends ValueControlOpts<string> {
     // (undocumented)
     names?: ColorWheelNames;
-    onPick: (hex: string, changing: boolean) => void;
     onPickRequest?: () => void;
     pickIcon?: string;
     // (undocumented)
@@ -192,43 +183,29 @@ export function createTabStrip<Id extends string>(opts: TabStripOpts<Id>): TabSt
 export function currentPopupMenu(): PopupMenuHandle | null;
 
 // @public (undocumented)
-export interface CurveEditorHandle {
-    // (undocumented)
-    dispose(): void;
-    // (undocumented)
-    el: HTMLElement;
+export interface CurveEditorHandle extends ValueControl<AnimCurve> {
     // (undocumented)
     plotSize(): number;
-    // (undocumented)
-    redraw(): void;
     // (undocumented)
     select(i: number): void;
     // (undocumented)
     selected(): number;
     // (undocumented)
-    setCurve(c: AnimCurve): void;
-    // (undocumented)
     setPlotSize(px: number): void;
 }
 
 // @public (undocumented)
-export interface CurveEditorOpts {
+export interface CurveEditorOpts extends ValueControlOpts<AnimCurve> {
     // (undocumented)
     accent?: string;
     // (undocumented)
     ariaLabel?: string;
-    // (undocumented)
-    curve: AnimCurve;
     // (undocumented)
     fmt?: (t: number, v: number) => string;
     // (undocumented)
     keyStep?: number;
     // (undocumented)
     lockEndpointsT?: boolean;
-    // (undocumented)
-    onCommit(): void;
-    // (undocumented)
-    onInput(): void;
     // (undocumented)
     onSelect?(i: number): void;
     // (undocumented)
@@ -544,13 +521,7 @@ export function makeCurve(pts: Array<{
 } & Partial<Keyframe_2>>, wrap?: WrapMode): AnimCurve;
 
 // @public (undocumented)
-export function makeCurveEditor(o: CurveEditorOpts): CurveEditorHandle;
-
-// @public (undocumented)
 export function makeRamp(stops: RampStop[], interp?: RampInterp, space?: RampSpace): ColorRamp;
-
-// @public (undocumented)
-export function makeRampEditor(o: RampEditorOpts): RampEditorHandle;
 
 // @public
 export interface MenuPage<Id extends string = string> {
@@ -571,7 +542,13 @@ export interface MenuPageHandle {
 }
 
 // @public (undocumented)
-export function mountColorWheel(el: HTMLElement, opts: ColorWheelOpts): ColorWheelHandle;
+export function mountColorWheel(opts: ColorWheelOpts): ValueControl<string>;
+
+// @public (undocumented)
+export function mountCurveEditor(o: CurveEditorOpts): CurveEditorHandle;
+
+// @public (undocumented)
+export function mountRampEditor(o: RampEditorOpts): RampEditorHandle;
 
 // @public (undocumented)
 export function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): SelectField;
@@ -783,33 +760,20 @@ export const RAMP_SPACES: readonly RampSpace[];
 export function rampCssGradient(lut: Uint8ClampedArray): string;
 
 // @public (undocumented)
-export interface RampEditorHandle {
-    // (undocumented)
-    dispose(): void;
-    // (undocumented)
-    el: HTMLElement;
-    // (undocumented)
-    redraw(): void;
+export interface RampEditorHandle extends ValueControl<ColorRamp> {
     // (undocumented)
     select(i: number): void;
     // (undocumented)
     selected(): number;
-    // (undocumented)
-    setRamp(r: ColorRamp): void;
+    selectedStop(): RampStop | null;
 }
 
 // @public (undocumented)
-export interface RampEditorOpts {
+export interface RampEditorOpts extends ValueControlOpts<ColorRamp> {
     // (undocumented)
     ariaLabel?: string;
     // (undocumented)
-    onCommit(): void;
-    // (undocumented)
-    onInput(): void;
-    // (undocumented)
     onSelect?(i: number): void;
-    // (undocumented)
-    ramp: ColorRamp;
     // (undocumented)
     selectBand?: PopupBand;
     // (undocumented)
@@ -839,6 +803,9 @@ export interface RampEditorText {
     // (undocumented)
     readonly spaces: Readonly<Record<RampSpace, string>>;
 }
+
+// @public
+export function rampEquals(a: ColorRamp, b: ColorRamp): boolean;
 
 // @public (undocumented)
 export type RampInterp = "linear" | "constant" | "ease";
@@ -1196,6 +1163,21 @@ export interface TreeListText {
 export interface TreeRow {
     // (undocumented)
     readonly depth: number;
+}
+
+// @public
+export interface ValueControl<Value> {
+    // (undocumented)
+    dispose(): void;
+    // (undocumented)
+    readonly el: HTMLElement;
+    update(value: Value): void;
+}
+
+// @public
+export interface ValueControlOpts<Value> {
+    emit(value: Value, changing: boolean): void;
+    readonly value: Value;
 }
 
 // @public

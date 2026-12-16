@@ -122,22 +122,23 @@ f.dispose();
 ```ts
 import { mountColorWheel, createColorNames } from "@internal/workbench-elements";
 const names = createColorNames(colorsJson);            // 色表的数据 = 家族色彩库 `20260730 Colors` 的 colors.json，宿主自己 pull、自己装载；没有 = 不传 names
-const wheel = mountColorWheel(bodyEl, {
-  getColor: () => current(),                           // 挂上去那一刻的颜色（"#rrggbb"）
-  onPick: (hex, changing) => setCurrent(hex, changing), // 人改了颜色（拖、键盘、输入框、选了色词）；changing = 手还没松，松手再交一次 false（0.9.7 起，不用可以不接）
+const wheel = mountColorWheel({                        // 照 value-control 的写法（下面一节；0.9.8 起）
+  value: current(),                                    // 挂上那一刻的颜色（"#rrggbb"）
+  emit: (hex, changing) => setCurrent(hex, changing),  // 人改了颜色（拖、键盘、输入框、选了色词）；changing = 手还没松
   onPickRequest: () => enterPickOnce(),                // 可以不给：不给 = 不画吸管钮
   text: { svPad: "饱和度 / 明度面板", hue: "色相", hex: "HEX", pick: "吸色" },
   names,
 });
-wheel.setColor(hex);                                   // 外面的颜色变了（吸色、撤销、换了指着的东西）→ 推进来
+bodyEl.append(wheel.el);
+wheel.update(hex);                                     // 外面的颜色变了（吸色、撤销、换了指着的东西）→ 推进来
 ```
 
-- 色轮对外只有一个颜色值；浮窗的壳（`float-window`）、「这一份颜色指着谁」都归宿主。挂上去 = 往宿主元素里追加三个直系子节点（方块、色相条、一行），竖着排和间距由宿主的类管。
-- 往返不变式：刚吐出去的颜色被宿主灌回来（`setColor(刚 onPick 的值)`）不重算色相——拖到黑、白、灰时色相条不跳回 0。
+- 色轮对外只有一个颜色值；浮窗的壳（`float-window`）、「这一份颜色指着谁」都归宿主。el = 三个子节点竖着排（方块、色相条、一行），间距 = `--wbe-cw-gap`（缺 8px）。
+- 往返不变式：刚吐出去的颜色被宿主灌回来（`update(刚 emit 的值)`）不重算色相——拖到黑、白、灰时色相条不跳回 0。
 - 输入框：只有回车才定，失焦、Esc 弹回；带 `#` 恒 hex（三位、六位），裸串先色名再试 hex；色温写 `5600k`；`词库:` 前缀 = 浏览整个色板。没给 `names` = 只认 hex。
 - `createColorNames(data)`：`parse` / `parseInput` / `search` / `nameIn(词库, r, g, b)` / `namingCategories()` / `defaultCulture(界面语言)`；`kelvinToHex(K)` 单独导出。纯函数，不 fetch。
 - `attachDragValue`（拖动取值核：pointer capture、buttons 兜底、Shift 细调；状态机 `dragBegin` / `dragMove` 是纯函数）、`attachInputSense`（文本框的输入联想：候选长什么样由数据源定）可以单独用。
-- 样式：`.wbe-cw-*`、`.wbe-color-chip`、`.wbe-input-sense*`。token：`--ink --line --bg-soft --z-popover`。吸管钮的图标 = 宿主 sprite 里的 `eyedropper`（`pickIcon` 可以换）。
+- 样式：`.wbe-color-wheel`、`.wbe-cw-*`、`.wbe-color-chip`、`.wbe-input-sense*`。token：`--ink --line --bg-soft --z-popover`。吸管钮的图标 = 宿主 sprite 里的 `eyedropper`（`pickIcon` 可以换）。
 - 颜色的写法 = `"#rrggbb"`（sRGB，每个通道 8 位）。没做：alpha、别的色彩空间、色板收藏。
 
 ## 曲线编辑器 `curve-editor`、色带编辑器 `ramp-editor`，连同数学 `anim-curve`、`color-ramp`（0.9.6 起）
@@ -145,15 +146,31 @@ wheel.setColor(hex);                                   // 外面的颜色变了�
 > added 2026-12-15 by Claude Opus 5.5 · 三维绘制工单第 76 刀。来历：WeebPaint v0.15.0 `src/ui/{curve-editor,ramp-editor}.ts`、`src/common/{anim-curve,color-ramp}.ts` → 这里（手感、画法、数学不改）。
 
 ```ts
-import { makeCurveEditor, identityCurve, makeRampEditor, grayRamp } from "@internal/workbench-elements";
-const ed = makeCurveEditor({ curve, text, lockEndpointsT: true, selected, onSelect, onInput, onCommit });   // curve 原地改
-const re = makeRampEditor({ ramp, text, selected, onSelect, onInput, onCommit });                          // ramp 原地改
-host.append(ed.el); ed.dispose();
+import { mountCurveEditor, identityCurve, mountRampEditor, grayRamp } from "@internal/workbench-elements";
+const ed = mountCurveEditor({ value: curve, emit, text, lockEndpointsT: true, selected, onSelect });   // 照 value-control 的写法（下面一节；0.9.8 起）
+const re = mountRampEditor({ value: ramp, emit, text, selected, onSelect });
+host.append(ed.el); ed.update(另一条曲线); ed.dispose();
 ```
 
 - 曲线 = Unity 的 AnimationCurve：点 + 切线把手 + 每个点的切线模式，t、v 都在 0–1。色带 = 色标 + 插值（线性 / 阶跃 / 缓和）+ 色彩空间（sRGB / OKLab）。
-- `onInput` = 样子每变一次；`onCommit` = 一次手势、一次点钮结束。宿主自己攒帧。
-- 宿主照新的值重建编辑器时：`selected` 把点着谁带回来；拖着时根元素带 `is-dragging`，这时先别重建（指针捕获会断）。
+- 外面来的值（`update`）：点着的照原来的号留着，没有那个号了 = 不点着；手还按着时先不照它画（换了数据，手上拖着的那个点就没了）——这一次拖动什么都没改，松手时照它画；改了，松手交「定了」，听宿主的。
+- 点着谁不在值里：`selected()` / `select(i)` / `onSelect`（色带多一个 `selectedStop()` = 点着的色标现在的样子）；加点、删点、拖过邻居时先说 `onSelect`、再交值。
+- 拖着时根元素带 `is-dragging`，给宿主配光标。
 - 色标的颜色不在编辑器里改：宿主从 `onSelect` 知道点着谁，自己接取色面板。通道也归宿主（一个通道一条曲线）。
 - 字全由宿主给（`text`）；图标要 sprite 里有 `new`、`trash-can`；颜色用 `--bg --bg-soft --ink --ink-soft --line --accent`，曲线的颜色 = `accent`，参考线和点的外圈 = `--wbe-ce-strong`（不给 = `--ink-soft`）。
 - WeebPaint 这一次不动，等它自己碰到再换成用库的；它的画画内核照旧留着自己那一份数学（烤表用），三维有测试把两份对着比。
+
+## 改一个值的零件的统一写法 `value-control`（0.9.8 起）
+
+> added 2026-12-16 by Claude Opus 5.5 · 三维 UI 预制件工单第 5 刀（user 12-15：共同形状进界面零件库「可以」）。色轮、曲线编辑器、色带编辑器照它写；以后往库里加一个「改一个值」的零件也照它写。规矩的全文在 `src/value-control.ts` 文件头。
+
+```ts
+interface ValueControlOpts<Value> { readonly value: Value; emit(value: Value, changing: boolean): void }   // 各个零件的参数在这上面加自己的
+interface ValueControl<Value> { readonly el: HTMLElement; update(value: Value): void; dispose(): void }
+```
+
+- 挂上只调一次、不交值，`el` 由宿主放进页面。值不共用：零件自己留一份，交出去的、收进来的都不会再被它改。
+- `emit(值, true)` = 手还没松（按住拖的每一下）；`emit(值, false)` = 定了。交过 true 的，松手（含被系统打断）一定再交一次 false；点钮、敲键、选一项只交一次 false。「一帧最多交一次」「一次拖动并成一步撤销」归宿主。
+- `update(值)` 不重建、不往外交值；和现在画着的一样 = 什么都不动。拖到一半宿主取消了 = 松手的那次 false 之后再 `update` 一次。
+- 点着哪个点这类界面自己的状态不在值里，零件留着。
+- **从 0.9.7 升上来要改的**：`mountColorWheel(el, { getColor, onPick })` → `mountColorWheel({ value, emit })`，自己 `append(el)`；`setColor` → `update`、`unmount` → `dispose`。`makeCurveEditor({ curve, onInput, onCommit })` → `mountCurveEditor({ value, emit })`，`setCurve` → `update`，色带同样；宿主的数据不再被原地改，`redraw` 没有了。

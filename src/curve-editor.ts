@@ -1,5 +1,5 @@
-// 0.9.6 起。added 2026-12-15 by Claude Opus 5.5（CatsUp 绘制工单第 76 刀「曲线编辑器、色带编辑器从画画仓搬进界面零件库」）。来历：WeebPaint v0.15.0 `src/ui/curve-editor.ts` → 这里。手感、画法不改；改了的：界面上的字由宿主递（text）；类名带 wbe- 前缀；多了 selected / onSelect（宿主重画时把选中的带回来）、
-//   拖着时根元素带 is-dragging（宿主先别重画）、下拉的皮和层由宿主给。库里不带字、不认识「通道」。下面是原来的文件头。
+// 0.9.6 起。added 2026-12-15 by Claude Opus 5.5（CatsUp 绘制工单第 76 刀「曲线编辑器、色带编辑器从画画仓搬进界面零件库」）。来历：WeebPaint v0.15.0 `src/ui/curve-editor.ts` → 这里。手感、画法不改；改了的：界面上的字由宿主递（text）；类名带 wbe- 前缀；多了 selected / onSelect、
+//   拖着时根元素带 is-dragging（给宿主配光标）、下拉的皮和层由宿主给。库里不带字、不认识「通道」。下面是原来的文件头。
 // curve-editor —— anim-curve 的编辑器皮（SVG 曲线 + HTML 键/把手/overlay 钮）。
 // created 2026-09-05 by Claude Fable 5.1。提案 = ai-docs/20260830-curve-and-ramp-deep-module-proposal.md §2.4。
 //
@@ -17,16 +17,19 @@
 //   · 尺寸（user 2026-09-05「曲线窗口可以做的默认再小一点，原来的 50-60%，然后加可变大小」）：绘图区默认 200px 正方形
 //     （原 362 的 55%），右下角 grip 拖拽改边长（ui/panel-gizmo attachPanelResize），本 session 记住上次尺寸（不持久化——
 //     持久化键要 user 点头）。把手钮 16px / 把手长 56px / 线 2px（「曲线手柄太小」）。
-//   · 宿主持 AnimCurve 引用，本编辑器**原地改**（宿主 params 就是它）；onInput 每变一次、onCommit 每手势收尾。
+//   · 交值照 value-control（0.9.8 起，以前是原地改宿主的 AnimCurve + onInput / onCommit）：编辑器自己留一份，emit 交出去的是拷贝。
+//     手还按着时来的值不照它画（换了数据，手上拖着的那个点就没了）：这一次拖动什么都没改 = 松手时照它画；改了 = 松手交「定了」，听宿主的。
+//     照外面的值换了之后，点着的照原来的号留着；没有那个号了 = 不点着。
 
 import {
   type AnimCurve, type TangentMode, type Keyframe, TANGENT_MODES, DEFAULT_WEIGHT, MIN_WEIGHT,
-  evaluate, insertKey, removeKey, moveKey, setTangentMode, setTangent, setBroken, identityCurve, setWeighted, setWeight, isWeighted,
+  evaluate, insertKey, removeKey, moveKey, setTangentMode, setTangent, setBroken, identityCurve, setWeighted, setWeight, isWeighted, cloneCurve, curveEquals,
 } from "./anim-curve.ts";
 import { dragMove, type DragState } from "./drag-value.ts";
 import { createSelectField, type SelectField } from "./select-field.ts";
 import type { PopupBand } from "./popup-menu.ts";
 import { iconHtml } from "./icon.ts";
+import type { ValueControl, ValueControlOpts } from "./value-control.ts";
 
 // ---- 纯函数 ----
 
@@ -119,32 +122,25 @@ export interface CurveEditorText {
   readonly tangent: string; readonly modes: Readonly<Record<TangentMode, string>>;
   readonly broken: string; readonly weighted: string; readonly reset: string; readonly addKey: string; readonly removeKey: string;
 }
-export interface CurveEditorOpts {
+export interface CurveEditorOpts extends ValueControlOpts<AnimCurve> {
   text: CurveEditorText;
   ariaLabel?: string;
-  selected?: number;                // 一开始选中哪个 key（缺 = 没选中）；宿主重画时把人选中的带回来
-  onSelect?(i: number): void;       // 选中的 key 变了（-1 = 没有；拖过邻居、加点、删点也算）
+  selected?: number;                // 一开始选中哪个 key（缺 = 没选中）
+  onSelect?(i: number): void;       // 选中的 key 变了（-1 = 没有；拖过邻居、加点、删点、外面来的值里没有那个号了也算）；先说它、再交值
   selectClass?: string;             // 切线下拉的皮（宿主自己的类）
   selectBand?: PopupBand;           // 切线下拉的弹层压在哪一层（缺 = menu）
-  curve: AnimCurve;                 // 引用持有，原地改
   plotSize?: number;                // 绘图区边长 px（缺省 DEFAULT_PLOT_SIZE；宿主之后可 setPlotSize）
   lockEndpointsT?: boolean;         // 首尾 key t 钉 0/1 且不可删（调整曲线 / 压感 = true）
   showIdentity?: boolean;           // 对角参考线（默认 true）
   accent?: string;                  // 曲线色（缺省 --accent）
   fmt?: (t: number, v: number) => string;   // 选中 key 读数
   keyStep?: number;                 // 键盘微调步长（数据单位；默认 1/255）
-  onInput(): void;                  // 形状每变一次
-  onCommit(): void;                 // 一次手势结束
 }
-export interface CurveEditorHandle {
-  el: HTMLElement;
-  setCurve(c: AnimCurve): void;
+export interface CurveEditorHandle extends ValueControl<AnimCurve> {
   setPlotSize(px: number): void;   // 2026-09-06 宿主定绘图区边长（曲线滤镜 = 调整浮窗整窗拖大）
   plotSize(): number;
-  redraw(): void;
   selected(): number;
   select(i: number): void;
-  dispose(): void;
 }
 
 const IDLE_DIM_MS = 2500;
@@ -152,8 +148,10 @@ const VB = 1000;   // svg viewBox 边长（逻辑单位）
 export const DEFAULT_PLOT_SIZE = 200;
 const MIN_PLOT_SIZE = 120;
 
-export function makeCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
-  let curve = o.curve;
+export function mountCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
+  let curve = cloneCurve(o.value);
+  let waiting: AnimCurve | null = null;   // 手还按着时外面来的
+  const emit = (changing: boolean): void => o.emit(cloneCurve(curve), changing);
   const lockEnds = o.lockEndpointsT ?? false;
   const keyStep = o.keyStep ?? 1 / 255;
   let sel = o.selected !== undefined && o.selected >= 0 && o.selected < curve.keys.length ? o.selected : -1, lastSel = sel;
@@ -192,7 +190,6 @@ export function makeCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
 
   const q = <T extends Element = HTMLElement>(s: string) => el.querySelector(s) as T;
   const plot = q(".wbe-ce-plot");
-  const svg = q<SVGSVGElement>("svg");
   const grid = q<SVGGElement>(".wbe-ce-grid");
   const identity = q<SVGLineElement>(".wbe-ce-identity");
   const pathEl = q<SVGPathElement>(".wbe-ce-curve");
@@ -236,7 +233,7 @@ export function makeCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
     onChange: (v) => {
       if (sel < 0 || !curve.keys[sel]) return;
       setTangentMode(curve, sel, v as TangentMode, "both");
-      redraw(); o.onInput(); o.onCommit();
+      redraw(); emit(false);
     },
   });
   q(".wbe-ce-select-slot").appendChild(modeField.el);
@@ -344,6 +341,13 @@ export function makeCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
     redraw();
   }
 
+  function update(c: AnimCurve): void {
+    if (drag) { waiting = c; return; }
+    if (curveEquals(c, curve)) return;
+    curve = cloneCurve(c);
+    redraw();   // 点着的号没有了 = 里面收成不点着、说一声
+  }
+
   // ---- 手势 ----
   type Drag = { kind: "key"; id: number; st: DragState } | { kind: "knob"; id: number; side: "in" | "out" };
   let drag: Drag | null = null;
@@ -357,9 +361,9 @@ export function makeCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
     if (!keyEl && !knobEl) return;   // 空处 tap：不加点（拍板：加点走 ＋ 钮）
     e.preventDefault();
     try { plot.setPointerCapture(e.pointerId); } catch { /* 容忍 */ }
-    changedInGesture = false;
+    changedInGesture = false; waiting = null;
     el.focus?.({ preventScroll: true });
-    el.classList.add("is-dragging");   // 宿主重画前看它：拖着时把编辑器换掉 = 指针捕获断掉
+    el.classList.add("is-dragging");   // 只管样子（宿主的光标）
     if (keyEl) {
       const i = parseInt(keyEl.dataset.i || "-1", 10);
       if (i < 0 || !curve.keys[i]) { el.classList.remove("is-dragging"); return; }
@@ -388,7 +392,7 @@ export function makeCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
       if (nt === k.t && nv === k.v) return;
       sel = moveKey(curve, sel, nt, nv, { lockT });
       changedInGesture = true;
-      redraw(); o.onInput();
+      redraw(); emit(true);
     } else {
       const k = curve.keys[sel];
       if (!k) return;
@@ -398,7 +402,7 @@ export function makeCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
       setTangent(curve, sel, drag.side, slope);
       if (isWeighted(k, drag.side)) setWeight(curve, sel, drag.side, weightFromHandlePx(dx, segDt(sel, drag.side), size));   // 加权：拉长 = 改权重
       changedInGesture = true;
-      redraw(); o.onInput();
+      redraw(); emit(true);
     }
   };
   const onUp = (e: PointerEvent) => {
@@ -406,7 +410,9 @@ export function makeCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
     try { plot.releasePointerCapture(e.pointerId); } catch { /* 已释放 */ }
     drag = null;
     el.classList.remove("is-dragging");
-    if (changedInGesture) o.onCommit();
+    const late = waiting; waiting = null;
+    if (changedInGesture) emit(false);
+    else if (late) update(late);
     changedInGesture = false;
   };
   plot.addEventListener("pointerdown", onDown);
@@ -419,32 +425,30 @@ export function makeCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
   const onAdd = () => {
     const t = pickInsertT(curve.keys, sel);
     sel = insertKey(curve, clamp01(t));
-    redraw(); o.onInput(); o.onCommit();
+    redraw(); emit(false);
   };
   const onDel = () => {
     if (!canRemoveKey(curve.keys.length, sel, lockEnds)) return;
     removeKey(curve, sel);
     sel = -1;
-    redraw(); o.onInput(); o.onCommit();
+    redraw(); emit(false);
   };
   const onBroken = () => {
     const k = curve.keys[sel];
     if (!k) return;
     setBroken(curve, sel, !k.broken);
-    redraw(); o.onInput(); o.onCommit();
+    redraw(); emit(false);
   };
   const onWeighted = () => {
     const k = curve.keys[sel];
     if (!k) return;
     setWeighted(curve, sel, !(isWeighted(k, "in") || isWeighted(k, "out")));
-    redraw(); o.onInput(); o.onCommit();
+    redraw(); emit(false);
   };
   const onReset = () => {
-    const id = identityCurve();
-    curve.keys = id.keys;   // 原地换内容（宿主持同一 AnimCurve 引用）
-    curve.preWrap = id.preWrap; curve.postWrap = id.postWrap;
+    curve = identityCurve();
     sel = -1;
-    redraw(); o.onInput(); o.onCommit();
+    redraw(); emit(false);
   };
   addBtn.addEventListener("click", onAdd);
   delBtn.addEventListener("click", onDel);
@@ -462,7 +466,7 @@ export function makeCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
     const k = curve.keys[sel];
     const lockT = lockEnds && (sel === 0 || sel === curve.keys.length - 1);
     sel = moveKey(curve, sel, clamp01(k.t + (lockT ? 0 : n.dt)), clamp01(k.v + n.dv), { lockT });
-    redraw(); o.onInput(); o.onCommit();
+    redraw(); emit(false);
   };
   el.addEventListener("keydown", onKey);
 
@@ -479,7 +483,7 @@ export function makeCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
   if (hoverCapable) {
     el.addEventListener("pointerenter", onEnter);
     el.addEventListener("pointerleave", onLeave);
-    // 等挂进页面再看指针在不在上面：宿主照新的值重建编辑器时，钮不会在指针底下闪没
+    // 等挂进页面再看指针在不在上面：宿主换声明重建编辑器时，钮不会在指针底下闪没
     requestAnimationFrame(() => { if (!el.matches(":hover")) el.classList.add("away"); });
   }
   pokeIdle();
@@ -492,10 +496,9 @@ export function makeCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
 
   return {
     el,
-    setCurve(c: AnimCurve) { curve = c; sel = -1; redraw(); },
+    update,
     setPlotSize(px: number) { plotPx = Math.max(MIN_PLOT_SIZE, Math.round(px)); applyPlotSize(); redraw(); },
     plotSize: () => plotPx,
-    redraw,
     selected: () => sel,
     select,
     dispose() {
@@ -515,7 +518,7 @@ export function makeCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
       if (idleTimer) clearTimeout(idleTimer);
       ro?.disconnect();
       modeField.dispose();
-      svg.remove();
+      el.remove();
     },
   };
 }

@@ -10,17 +10,19 @@
 // · 行：插值 select（Linear/Constant/Ease）· 色彩空间 select（sRGB/OKLab）· 翻转。
 // · 色标颜色**不在这里编辑**：选中色标 → 宿主经 onSelect 把它挂成 color-panel 的 ColorTarget，色轮/吸管直接改它
 //   （user 2026-09-05「use foreground color 不对……把 color window 抽象复用」；原「取前景色」钮撤）。
-// · 数学全在 common/color-ramp.ts；本模块只调 verb。宿主持 ColorRamp 引用，原地改。
+// · 数学全在 common/color-ramp.ts；本模块只调 verb。交值照 value-control（0.9.8 起，以前是原地改宿主的 ColorRamp + onInput / onCommit）；
+//   手还按着时来的值、换了值之后点着谁 = 同 curve-editor。
 
 import {
-  type ColorRamp, type Rgba8, type RampInterp, type RampSpace, RAMP_INTERPS, RAMP_SPACES,
-  bakeRampLut, evaluateRamp, insertStop, removeStop, moveStop, flipRamp, rgba8ToCss,
+  type ColorRamp, type RampStop, type Rgba8, type RampInterp, type RampSpace, RAMP_INTERPS, RAMP_SPACES,
+  bakeRampLut, evaluateRamp, insertStop, removeStop, moveStop, flipRamp, rgba8ToCss, cloneRamp, rampEquals,
 } from "./color-ramp.ts";
 import { dragMove, type DragState } from "./drag-value.ts";
 import { createSelectField, type SelectField } from "./select-field.ts";
 import type { PopupBand } from "./popup-menu.ts";
 import { iconHtml } from "./icon.ts";
 import { keyboardNudge } from "./curve-editor.ts";
+import type { ValueControl, ValueControlOpts } from "./value-control.ts";
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
@@ -59,31 +61,28 @@ export interface RampEditorText {
   readonly space: string; readonly spaces: Readonly<Record<RampSpace, string>>;
   readonly flip: string; readonly addStop: string; readonly removeStop: string; readonly position: string;
 }
-export interface RampEditorOpts {
+export interface RampEditorOpts extends ValueControlOpts<ColorRamp> {
   text: RampEditorText;
   ariaLabel?: string;
   selected?: number;            // 一开始选中哪个色标（缺 = 没选中）
   selectClass?: string;         // 两个下拉的皮（宿主自己的类）
   selectBand?: PopupBand;       // 两个下拉的弹层压在哪一层（缺 = menu）
-  ramp: ColorRamp;
-  onInput(): void;
-  onCommit(): void;
-  onSelect?(i: number): void;   // 选中色标变了（-1 = 无）；宿主接 color target / 刷色板显示
+  onSelect?(i: number): void;   // 选中色标变了（-1 = 无；什么时候算变了同 curve-editor）；先说它、再交值。宿主接 color target / 刷色板显示
 }
-export interface RampEditorHandle {
-  el: HTMLElement;
-  setRamp(r: ColorRamp): void;
-  redraw(): void;
+export interface RampEditorHandle extends ValueControl<ColorRamp> {
   selected(): number;
+  /** 点着的那个色标现在的样子（拷贝）；没有 = null。宿主画它的颜色用。 */
+  selectedStop(): RampStop | null;
   select(i: number): void;
-  dispose(): void;
 }
 
-export function makeRampEditor(o: RampEditorOpts): RampEditorHandle {
-  let ramp = o.ramp;
+export function mountRampEditor(o: RampEditorOpts): RampEditorHandle {
+  let ramp = cloneRamp(o.value);
+  let waiting: ColorRamp | null = null;   // 手还按着时外面来的
+  const emit = (changing: boolean): void => o.emit(cloneRamp(ramp), changing);
   let sel = o.selected !== undefined && o.selected >= 0 && o.selected < ramp.stops.length ? o.selected : -1;
   const tx = o.text;
-  let lastSel = o.selected === undefined ? -2 : sel;   // 给了 selected = 宿主已经知道，第一次画不再说
+  let lastSel = sel;
 
   const el = document.createElement("div");
   el.className = "wbe-ramp-editor";
@@ -122,13 +121,13 @@ export function makeRampEditor(o: RampEditorOpts): RampEditorHandle {
     ...(o.selectClass ? { className: o.selectClass } : {}), ...(o.selectBand ? { band: o.selectBand } : {}),
     items: () => RAMP_INTERPS.map((v) => ({ value: v, label: tx.interps[v] })),
     value: () => ramp.interp,
-    onChange: (v) => { ramp.interp = v as RampInterp; redraw(); o.onInput(); o.onCommit(); },
+    onChange: (v) => { ramp.interp = v as RampInterp; redraw(); emit(false); },
   });
   const spaceField: SelectField = createSelectField({
     ...(o.selectClass ? { className: o.selectClass } : {}), ...(o.selectBand ? { band: o.selectBand } : {}),
     items: () => RAMP_SPACES.map((v) => ({ value: v, label: tx.spaces[v] })),
     value: () => ramp.space,
-    onChange: (v) => { ramp.space = v as RampSpace; redraw(); o.onInput(); o.onCommit(); },
+    onChange: (v) => { ramp.space = v as RampSpace; redraw(); emit(false); },
   });
   q('.wbe-ce-select-slot[data-k="interp"]').appendChild(interpField.el);
   q('.wbe-ce-select-slot[data-k="space"]').appendChild(spaceField.el);
@@ -165,6 +164,13 @@ export function makeRampEditor(o: RampEditorOpts): RampEditorHandle {
 
   function select(i: number): void { sel = i >= 0 && i < ramp.stops.length ? i : -1; redraw(); }
 
+  function update(r: ColorRamp): void {
+    if (drag) { waiting = r; return; }
+    if (rampEquals(r, ramp)) return;
+    ramp = cloneRamp(r);
+    redraw();   // 点着的号没有了 = 里面收成不点着、说一声
+  }
+
   // ---- 手势（1D）----
   let drag: { id: number; st: DragState } | null = null;
   let changed = false;
@@ -176,9 +182,9 @@ export function makeRampEditor(o: RampEditorOpts): RampEditorHandle {
     const i = parseInt(stopEl.dataset.i || "-1", 10);
     if (i < 0 || !ramp.stops[i]) return;
     sel = i;
-    changed = false;
+    changed = false; waiting = null;
     el.focus?.({ preventScroll: true });
-    el.classList.add("is-dragging");   // 宿主重画前看它（同 curve-editor）
+    el.classList.add("is-dragging");   // 只管样子（同 curve-editor）
     drag = { id: e.pointerId, st: { mode: "rel", x: clamp01(ramp.stops[i].t), y: 0, lastPx: e.clientX, lastPy: e.clientY } };
     redraw();
   };
@@ -192,14 +198,16 @@ export function makeRampEditor(o: RampEditorOpts): RampEditorHandle {
     if (nt === s.t) return;
     sel = moveStop(ramp, sel, nt);
     changed = true;
-    redraw(); o.onInput();
+    redraw(); emit(true);
   };
   const onUp = (e: PointerEvent) => {
     if (!drag || e.pointerId !== drag.id) return;
     try { stopsEl.releasePointerCapture(e.pointerId); } catch { /* 已释放 */ }
     drag = null;
     el.classList.remove("is-dragging");
-    if (changed) o.onCommit();
+    const late = waiting; waiting = null;
+    if (changed) emit(false);
+    else if (late) update(late);
     changed = false;
   };
   stopsEl.addEventListener("pointerdown", onDown);
@@ -208,7 +216,7 @@ export function makeRampEditor(o: RampEditorOpts): RampEditorHandle {
   stopsEl.addEventListener("pointercancel", onUp);
   stopsEl.addEventListener("lostpointercapture", onUp);
 
-  const commitChange = () => { redraw(); o.onInput(); o.onCommit(); };
+  const commitChange = () => { redraw(); emit(false); };
   const onAdd = () => { sel = insertStop(ramp, clamp01(pickInsertStopT(ramp.stops, sel))); commitChange(); };
   const onDel = () => { if (sel < 0 || !removeStop(ramp, sel)) return; sel = -1; commitChange(); };
   const onFlip = () => { flipRamp(ramp); if (sel >= 0) sel = ramp.stops.length - 1 - sel; commitChange(); };
@@ -231,9 +239,9 @@ export function makeRampEditor(o: RampEditorOpts): RampEditorHandle {
 
   return {
     el,
-    setRamp(r: ColorRamp) { ramp = r; sel = -1; redraw(); },
-    redraw,
+    update,
     selected: () => sel,
+    selectedStop: () => (sel < 0 ? null : cloneRamp(ramp).stops[sel]),
     select,
     dispose() {
       stopsEl.removeEventListener("pointerdown", onDown);
@@ -246,6 +254,7 @@ export function makeRampEditor(o: RampEditorOpts): RampEditorHandle {
       flipBtn.removeEventListener("click", onFlip);
       el.removeEventListener("keydown", onKey);
       interpField.dispose(); spaceField.dispose();
+      el.remove();
     },
   };
 }

@@ -3,11 +3,11 @@
 // 来历：WeebPaint v0.14.94 `src/ui/color-wheel.ts`（Vue 外壳，2026-07 起）→ 这里。语义不改，外壳从 Vue 改写成普通 DOM（这个库不带 Vue；同 select-field 的先例），
 //   画画软件自己的三样摘掉、改成宿主递：界面上的字（text）、色名的数据源（names）、吸管钮点了做什么（onPickRequest；不给 = 不画那颗钮）。
 //
-// 对外只有一个颜色值：宿主推进来（setColor），人改了吐出去（onPick）。颜色 = "#rrggbb"。浮窗的壳、这一份颜色指着谁，都归宿主。
-// 挂上去 = 往 el 里追加三个直系子节点（方块、色相条、那一行），el 自己的排版（竖着排、间距）归宿主。
+// 对外只有一个颜色值，照 value-control 的写法（0.9.8 起）：宿主推进来（update），人改了吐出去（emit）。颜色 = "#rrggbb"。浮窗的壳、这一份颜色指着谁，都归宿主。
+// el = 三个子节点竖着排（方块、色相条、那一行）。手还按着时来的值：和刚吐出去的一样 = 不动，别的 = 当场照它画。
 //
 // 照抄过来的几条规矩：
-//   · round-trip 不变式：方块 / 色相条拖出来的 hex 回灌（setColor 收到的正是刚吐出去的那个值）不重新算 HSV——低饱和、低明度处色相在数学上没有定义，重算会让色相条跳回 0。
+//   · round-trip 不变式：方块 / 色相条拖出来的 hex 回灌（update 收到的正是刚吐出去的那个值）不重新算 HSV——低饱和、低明度处色相在数学上没有定义，重算会让色相条跳回 0。
 //     只有外面来的颜色（吸色、换了指着的东西、输入框）才重算。
 //   · 输入框：只有回车才定；失焦、Esc 一律弹回现在的颜色（打到一半的字不生效）。双击 = 全选。
 //     解析 = names.parseInput（带 `#` 恒 hex；裸串先色名再试 hex）；没给 names = 只认 hex（三位、六位）。认不出 = 静默弹回。
@@ -18,6 +18,7 @@ import { hsvToHex, hexToHsv, normalizeHex, sameHex } from "./color-model.ts";
 import { attachDragValue, type DragValueHandle } from "./drag-value.ts";
 import { attachInputSense, type InputSenseHandle } from "./input-sense.ts";
 import type { ColorNameHit } from "./color-names.ts";
+import type { ValueControl, ValueControlOpts } from "./value-control.ts";
 
 /** 色轮上给人看的字（纯文字，库里不带默认的）。pick 只在给了 onPickRequest 时用。 */
 export interface ColorWheelText { svPad: string; hue: string; hex: string; pick?: string }
@@ -26,11 +27,8 @@ export interface ColorWheelNames {
   parseInput(text: string): string | null;
   search(query: string): ColorNameHit[];
 }
-export interface ColorWheelOpts {
-  /** 挂上去那一刻的颜色。 */
-  getColor: () => string;
-  /** 人改了颜色（拖、键盘、输入框、选了色词）。changing = 手还没松（方块、色相条拖着，0.9.7 起）；松手那一下再交一次 false。键盘、输入框、色词每一下都是 false。 */
-  onPick: (hex: string, changing: boolean) => void;
+/** 值 = "#rrggbb"。拖方块、色相条 = changing，松手定了；键盘、输入框、色词每一下都是定了。 */
+export interface ColorWheelOpts extends ValueControlOpts<string> {
   /** 点了吸管钮（宿主进一次性取样）。不给 = 不画吸管钮。 */
   onPickRequest?: () => void;
   text: ColorWheelText;
@@ -38,17 +36,14 @@ export interface ColorWheelOpts {
   /** 吸管钮的图标：sprite 的 symbol id（缺 = "eyedropper"）。 */
   pickIcon?: string;
 }
-export interface ColorWheelHandle {
-  /** 外面的颜色变了 → 推进来。 */
-  setColor(hex: string): void;
-  unmount(): void;
-}
 
-export function mountColorWheel(el: HTMLElement, opts: ColorWheelOpts): ColorWheelHandle {
-  const hsv = hexToHsv(opts.getColor());
-  let hexText = opts.getColor();
+export function mountColorWheel(opts: ColorWheelOpts): ValueControl<string> {
+  const hsv = hexToHsv(opts.value);
+  let hexText = opts.value;
   let lastEmitted: string | null = null;
 
+  const el = document.createElement("div");
+  el.className = "wbe-color-wheel";
   const pad = document.createElement("canvas");
   pad.className = "wbe-cw-pad"; pad.width = 240; pad.height = 180; pad.setAttribute("aria-label", opts.text.svPad);
   const hue = document.createElement("div");
@@ -112,7 +107,7 @@ export function mountColorWheel(el: HTMLElement, opts: ColorWheelOpts): ColorWhe
     lastEmitted = out;
     draw();
     input.value = out;
-    opts.onPick(out, changing);
+    opts.emit(out, changing);
   }
   function adopt(next: string): void { const d = hexToHsv(next); hsv.h = d.h; hsv.s = d.s; hsv.v = d.v; }
 
@@ -183,7 +178,8 @@ export function mountColorWheel(el: HTMLElement, opts: ColorWheelOpts): ColorWhe
   draw();
 
   return {
-    setColor(next: string) {
+    el,
+    update(next: string) {
       hexText = next;
       if (sameHex(next, lastEmitted)) { showText(); return; }   // 刚吐出去的回灌：不动色相
       adopt(next);
@@ -191,14 +187,14 @@ export function mountColorWheel(el: HTMLElement, opts: ColorWheelOpts): ColorWhe
       draw();
       showText();
     },
-    unmount() {
+    dispose() {
       for (const d of drags) d.dispose();
       sense?.dispose();
       hue.removeEventListener("keydown", onHueKey);
       input.removeEventListener("keydown", onHexKey);
       input.removeEventListener("blur", onHexBlur);
       input.removeEventListener("dblclick", onHexDblClick);
-      pad.remove(); hue.remove(); row.remove();
+      el.remove();
     },
   };
 }

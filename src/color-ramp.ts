@@ -44,6 +44,12 @@ export function cloneRamp(r: ColorRamp): ColorRamp {
   return { stops: r.stops.map((s) => ({ t: s.t, rgba: cloneRgba(s.rgba) })), interp: r.interp, space: r.space };
 }
 
+/** 一样不一样：色标（位置、颜色）、插值、色彩空间全比。 */
+export function rampEquals(a: ColorRamp, b: ColorRamp): boolean {
+  return a.interp === b.interp && a.space === b.space && a.stops.length === b.stops.length
+    && a.stops.every((s, i) => s.t === b.stops[i].t && s.rgba.every((c, j) => c === b.stops[i].rgba[j]));
+}
+
 function mixRgb(a: Rgba8, b: Rgba8, u: number, space: RampSpace): [number, number, number] {
   if (space === "oklab") {
     const la = srgbToOklab(a[0], a[1], a[2]), lb = srgbToOklab(b[0], b[1], b[2]);

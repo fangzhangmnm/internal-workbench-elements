@@ -33,13 +33,15 @@ export { mountTreeList, type TreeList, type TreeListCallbacks, type TreeListCell
 export { attachTreeDrag, dropAt, rowAtY, subtreeEnd, type TreeDragOpts, type TreeDrop, type TreeRow } from "./tree-drag.ts";
 // 0.7.0（2026-12-12，Claude Fable 5.2；CatsUp 绘制工单第 24 刀，user 12-12「取色面板进界面零件库」）：取色面板那一批——色轮 color-wheel（WeebPaint 的搬进来，Vue 外壳改写成普通 DOM）、
 //   它用的三件（颜色换算 color-model、拖动取值核 drag-value、输入联想 input-sense）、色名 color-names（色表的数据由宿主递）。
-export { mountColorWheel, type ColorWheelHandle, type ColorWheelNames, type ColorWheelOpts, type ColorWheelText } from "./color-wheel.ts";
+export { mountColorWheel, type ColorWheelNames, type ColorWheelOpts, type ColorWheelText } from "./color-wheel.ts";
 export { hsvToHex, hexToHsv, normalizeHex, sameHex, type Hsv } from "./color-model.ts";
 export { attachDragValue, dragBegin, dragMove, type DragMoveEv, type DragRect, type DragState, type DragValueHandle, type DragValueOpts } from "./drag-value.ts";
 export { attachInputSense, type InputSenseHandle, type InputSenseItem } from "./input-sense.ts";
 export { createColorNames, kelvinToHex, type ColorCategory, type ColorNameHit, type ColorNames, type ColorWordRow, type ColorWords } from "./color-names.ts";
 // 0.9.6（2026-12-15，Claude Opus 5.5；CatsUp 绘制工单第 76 刀）：曲线编辑器 curve-editor、色带编辑器 ramp-editor（WeebPaint 的搬进来），连同各自的数学 anim-curve（Unity 式关键帧曲线）、color-ramp（色标 + 插值 + 色彩空间）。
-export { makeCurveEditor, DEFAULT_PLOT_SIZE, type CurveEditorHandle, type CurveEditorOpts, type CurveEditorText } from "./curve-editor.ts";
-export { makeRampEditor, rampCssGradient, type RampEditorHandle, type RampEditorOpts, type RampEditorText } from "./ramp-editor.ts";
+export { mountCurveEditor, DEFAULT_PLOT_SIZE, type CurveEditorHandle, type CurveEditorOpts, type CurveEditorText } from "./curve-editor.ts";
+export { mountRampEditor, rampCssGradient, type RampEditorHandle, type RampEditorOpts, type RampEditorText } from "./ramp-editor.ts";
 export { identityCurve, makeCurve, cloneCurve, curveEquals, evaluate as evaluateCurve, bakeLut8 as bakeCurveLut8, sanitizeCurve, TANGENT_MODES, type AnimCurve, type Keyframe, type TangentMode, type WrapMode } from "./anim-curve.ts";
-export { grayRamp, makeRamp, cloneRamp, evaluateRamp, bakeRampLut, setStopColor, sanitizeRamp, hexToRgba8, RAMP_INTERPS, RAMP_SPACES, type ColorRamp, type RampInterp, type RampSpace, type RampStop, type Rgba8 } from "./color-ramp.ts";
+export { grayRamp, makeRamp, cloneRamp, rampEquals, evaluateRamp, bakeRampLut, setStopColor, sanitizeRamp, hexToRgba8, RAMP_INTERPS, RAMP_SPACES, type ColorRamp, type RampInterp, type RampSpace, type RampStop, type Rgba8 } from "./color-ramp.ts";
+// 0.9.8（2026-12-16，Claude Opus 5.5；三维 UI 预制件工单第 5 刀）：改一个值的零件的统一写法 value-control——挂上、更新、交值带「手还没松 / 定了」、收掉。色轮、曲线编辑器、色带编辑器照它改了。
+export type { ValueControl, ValueControlOpts } from "./value-control.ts";

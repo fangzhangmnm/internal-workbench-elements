@@ -2,7 +2,7 @@
 // color-ramp 契约测（提案 §3 批 3）+ oklabToSrgb 往返。created 2026-09-05 by Claude Fable 5.1
 import { describe, it, eq, assert } from "./runner.mjs";
 import {
-  makeRamp, grayRamp, cloneRamp, evaluateRamp, bakeRampLut, insertStop, removeStop, moveStop, setStopColor, flipRamp,
+  makeRamp, grayRamp, cloneRamp, rampEquals, evaluateRamp, bakeRampLut, insertStop, removeStop, moveStop, setStopColor, flipRamp,
   sanitizeRamp, hexToRgba8, rgba8ToCss,
 } from "../src/color-ramp.ts";
 import { srgbToOklab, oklabToSrgb } from "../src/oklab.ts";
@@ -90,5 +90,13 @@ describe("color-ramp · verb", () => {
     eq(hexToRgba8("#ff8000").join(), "255,128,0,255"); eq(hexToRgba8("#ff800080")[3], 128); eq(hexToRgba8("nope"), null);
     eq(rgba8ToCss([1, 2, 3, 255]), "rgb(1,2,3)"); eq(rgba8ToCss([1, 2, 3, 0]), "rgba(1,2,3,0.000)");
     eq(JSON.stringify(JSON.parse(JSON.stringify(grayRamp()))), JSON.stringify(grayRamp()), "defaults JSON 干净");
+  });
+});
+
+describe("color-ramp · 一样不一样（0.9.8）", () => {
+  it("拷贝 = 一样；位置、颜色、透明度、插值、色彩空间、个数差一样就不一样", () => {
+    const r = makeRamp([{ t: 0, rgba: RED }, { t: 1, rgba: SKIN }]), diff = (f) => { const c = cloneRamp(r); f(c); return rampEquals(r, c); };
+    assert(rampEquals(r, cloneRamp(r)));
+    for (const f of [(c) => { c.stops[0].t = 0.1; }, (c) => { c.stops[1].rgba[3] = 254; }, (c) => { c.interp = "ease"; }, (c) => { c.space = "oklab"; }, (c) => { c.stops.pop(); }]) assert(!diff(f));
   });
 });

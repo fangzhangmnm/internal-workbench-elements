@@ -91,23 +91,14 @@ export declare interface ColorRamp {
     space: RampSpace;
 }
 
-export declare interface ColorWheelHandle {
-    /** 外面的颜色变了 → 推进来。 */
-    setColor(hex: string): void;
-    unmount(): void;
-}
-
 /** 色名的数据源（createColorNames 交回的那一份就合这个形状）。 */
 export declare interface ColorWheelNames {
     parseInput(text: string): string | null;
     search(query: string): ColorNameHit[];
 }
 
-export declare interface ColorWheelOpts {
-    /** 挂上去那一刻的颜色。 */
-    getColor: () => string;
-    /** 人改了颜色（拖、键盘、输入框、选了色词）。changing = 手还没松（方块、色相条拖着，0.9.7 起）；松手那一下再交一次 false。键盘、输入框、色词每一下都是 false。 */
-    onPick: (hex: string, changing: boolean) => void;
+/** 值 = "#rrggbb"。拖方块、色相条 = changing，松手定了；键盘、输入框、色词每一下都是定了。 */
+export declare interface ColorWheelOpts extends ValueControlOpts<string> {
     /** 点了吸管钮（宿主进一次性取样）。不给 = 不画吸管钮。 */
     onPickRequest?: () => void;
     text: ColorWheelText;
@@ -155,33 +146,26 @@ export declare function createTabStrip<Id extends string>(opts: TabStripOpts<Id>
 /** 最上层的 popup（没有 = null）。 */
 export declare function currentPopupMenu(): PopupMenuHandle | null;
 
-export declare interface CurveEditorHandle {
-    el: HTMLElement;
-    setCurve(c: AnimCurve): void;
+export declare interface CurveEditorHandle extends ValueControl<AnimCurve> {
     setPlotSize(px: number): void;
     plotSize(): number;
-    redraw(): void;
     selected(): number;
     select(i: number): void;
-    dispose(): void;
 }
 
-export declare interface CurveEditorOpts {
+export declare interface CurveEditorOpts extends ValueControlOpts<AnimCurve> {
     text: CurveEditorText;
     ariaLabel?: string;
     selected?: number;
     onSelect?(i: number): void;
     selectClass?: string;
     selectBand?: PopupBand;
-    curve: AnimCurve;
     plotSize?: number;
     lockEndpointsT?: boolean;
     showIdentity?: boolean;
     accent?: string;
     fmt?: (t: number, v: number) => string;
     keyStep?: number;
-    onInput(): void;
-    onCommit(): void;
 }
 
 /** 界面上的字（库里不带默认的字）。add / remove / broken / weighted / reset 也是读屏名。 */
@@ -477,11 +461,7 @@ export declare function makeCurve(pts: Array<{
     v: number;
 } & Partial<Keyframe_2>>, wrap?: WrapMode): AnimCurve;
 
-export declare function makeCurveEditor(o: CurveEditorOpts): CurveEditorHandle;
-
 export declare function makeRamp(stops: RampStop[], interp?: RampInterp, space?: RampSpace): ColorRamp;
-
-export declare function makeRampEditor(o: RampEditorOpts): RampEditorHandle;
 
 /** 收养的菜单原地翻到的那一页（0.6.0，openMenuPage）：items + onPick 由库画；或 render 由宿主往 box 里自己画（行里要放别的控件时）。 */
 export declare interface MenuPage<Id extends string = string> {
@@ -504,7 +484,11 @@ export declare interface MenuPageHandle {
     readonly isOpen: boolean;
 }
 
-export declare function mountColorWheel(el: HTMLElement, opts: ColorWheelOpts): ColorWheelHandle;
+export declare function mountColorWheel(opts: ColorWheelOpts): ValueControl<string>;
+
+export declare function mountCurveEditor(o: CurveEditorOpts): CurveEditorHandle;
+
+export declare function mountRampEditor(o: RampEditorOpts): RampEditorHandle;
 
 export declare function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): SelectField;
 
@@ -686,24 +670,19 @@ export declare const RAMP_SPACES: readonly RampSpace[];
 /** 256 段硬边渐变：第 i 段覆盖 [i/256, (i+1)/256]（双位置色标语法）。 */
 export declare function rampCssGradient(lut: Uint8ClampedArray): string;
 
-export declare interface RampEditorHandle {
-    el: HTMLElement;
-    setRamp(r: ColorRamp): void;
-    redraw(): void;
+export declare interface RampEditorHandle extends ValueControl<ColorRamp> {
     selected(): number;
+    /** 点着的那个色标现在的样子（拷贝）；没有 = null。宿主画它的颜色用。 */
+    selectedStop(): RampStop | null;
     select(i: number): void;
-    dispose(): void;
 }
 
-export declare interface RampEditorOpts {
+export declare interface RampEditorOpts extends ValueControlOpts<ColorRamp> {
     text: RampEditorText;
     ariaLabel?: string;
     selected?: number;
     selectClass?: string;
     selectBand?: PopupBand;
-    ramp: ColorRamp;
-    onInput(): void;
-    onCommit(): void;
     onSelect?(i: number): void;
 }
 
@@ -718,6 +697,9 @@ export declare interface RampEditorText {
     readonly removeStop: string;
     readonly position: string;
 }
+
+/** 一样不一样：色标（位置、颜色）、插值、色彩空间全比。 */
+export declare function rampEquals(a: ColorRamp, b: ColorRamp): boolean;
 
 export declare type RampInterp = "linear" | "constant" | "ease";
 
@@ -1060,6 +1042,22 @@ export declare interface TreeListText {
 
 export declare interface TreeRow {
     readonly depth: number;
+}
+
+/** 挂上之后交回的。 */
+export declare interface ValueControl<Value> {
+    readonly el: HTMLElement;
+    /** 外面的值变了：照它画，不重建 el，不往外交值。 */
+    update(value: Value): void;
+    dispose(): void;
+}
+
+/** 挂一个零件时宿主给的：现在的值、改了往哪交。各个零件的参数在这上面加自己的。 */
+export declare interface ValueControlOpts<Value> {
+    /** 挂上那一刻的值。 */
+    readonly value: Value;
+    /** 人改了值。changing = 手还没松；交过 true 的一定再交一次 false。 */
+    emit(value: Value, changing: boolean): void;
 }
 
 /** 在根上挂一次：点某一行的小标记 = 这一行下面展开那一段（同一行别的段收起），再点收。回一个解绑。 */
