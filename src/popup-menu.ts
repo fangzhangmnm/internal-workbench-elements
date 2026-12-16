@@ -107,6 +107,10 @@ export interface AdoptedPopupOpts extends PopupAnchorOpts {
   mountToBody?: boolean;
   /** 不重定位（节点由 CSS 钉死）——只要外点关/Escape/栈。 */
   position?: "anchor" | "css";
+  /** 0.9.9：上下键交给内容自己走（1 = 往下）。不给 = 照旧，在弹层里的按钮之间挪焦点。 */
+  onArrow?: (dir: 1 | -1) => void;
+  /** 0.9.9：弹层外面的滚动把锚带走了怎么办："close"（缺省，照旧）= 收；"follow" = 跟着锚重新摆。 */
+  anchorScroll?: "close" | "follow";
 }
 
 export interface PopupMenuHandle {
@@ -251,7 +255,7 @@ export function openAdoptedPopup(el: HTMLElement, opts: AdoptedPopupOpts): Popup
   if (band !== "css") el.classList.add("popup-menu", `band-${band}`);
   el.classList.remove("hidden");
   return _mount(el, opts, {
-    reposition: (opts.position ?? "anchor") === "anchor",
+    reposition: (opts.position ?? "anchor") === "anchor", onArrow: opts.onArrow, follow: opts.anchorScroll === "follow",
     onClosed: () => { el.classList.add("hidden"); },
   });
 }
@@ -331,7 +335,7 @@ function focusFirst(el: HTMLElement): void {
   try { (el.querySelector("button:not([disabled])") as HTMLButtonElement | null)?.focus({ preventScroll: true }); } catch { /* 假 DOM */ }
 }
 
-interface MountHooks { reposition: boolean; onRefresh?: () => void; onClosed: () => void; /** Esc：返回 true = 收下了（回上一级），不关。 */ onEscape?: () => boolean }
+interface MountHooks { reposition: boolean; onRefresh?: () => void; onClosed: () => void; /** Esc：返回 true = 收下了（回上一级），不关。 */ onEscape?: () => boolean; onArrow?: (dir: 1 | -1) => void; follow?: boolean }
 
 function _mount(el: HTMLElement, opts: PopupAnchorOpts, hooks: MountHooks): PopupMenuHandle {
   // 栈纪律：关掉所有「不包含新锚」的旧菜单（父菜单留着；同级换菜单）。
@@ -365,6 +369,7 @@ function _mount(el: HTMLElement, opts: PopupAnchorOpts, hooks: MountHooks): Popu
       handle.close(); return;
     }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (hooks.onArrow) { e.preventDefault(); hooks.onArrow(e.key === "ArrowDown" ? 1 : -1); return; }
       const btns = [...el.querySelectorAll<HTMLButtonElement>("button:not([disabled])")];
       if (!btns.length) return;
       const i = btns.indexOf(document.activeElement as HTMLButtonElement);
@@ -380,6 +385,7 @@ function _mount(el: HTMLElement, opts: PopupAnchorOpts, hooks: MountHooks): Popu
     if (!open) return;
     const t = e.target as Node | null; if (t && el.contains(t)) return;
     const now = anchorPos(); if (Math.abs(now.x - anchorAt.x) < 0.5 && Math.abs(now.y - anchorAt.y) < 0.5) return;
+    if (hooks.follow) { position(); anchorAt = now; return; }
     handle.close();
   };
   const handle: PopupMenuHandle = {

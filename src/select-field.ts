@@ -31,21 +31,27 @@
 //   页签上的字用第一级那一项的 short（没有 = label），全名在悬停提示里。没有能选的叶子的第一级不出页签。
 //   页签放不下 = 收进末尾一颗「»」（0.9.5，页签条的 more；现在那一页永远露着）。
 //   topTabs 不写 / false = 和 0.9.2 一模一样；树里一项都不带 children 时 topTabs 不起作用（那是平的下拉）。
+//
+// 画树、展开收起、页签、键盘在 select-tree.ts（0.9.9 起，能单独挂）；这里只有钮面和弹层：点开 = 把那个零件装进弹层。
+//
+// 选了不关（0.9.9，2026-12-16 Claude Opus 5.5；三维 UI 预制件工单第 6 刀，user 12-16「点一个，画面就跟着变 要」「但是不是每次都是这样。可以专门配置」）：
+//   opts.stayOpen = true 时，点一项 = 交值、勾换过去、弹层留着；点外面、Esc、再点一次钮才收。上下键走到哪一项就交哪一项。
+//   平的一列（没有一项带 children）也用 select-tree 画（分组的小标题照画；不画图标）。
+//   弹层不因为选了一项挪位置；钮被滚动带走了 = 跟着钮走，不收。
+//   外面换了值 = refresh()：钮面和弹层里的勾一起换，展开着哪些、停在哪一页、滚到哪、焦点不动。宿主不认选的那一项 = 也叫一次 refresh()。
+//   onChange 的第二个参数 changing：按着上下键不放 = true，松开再交一次 false（规矩同 value-control）；别的都是 false。
 
 import { togglePopupMenu, openAdoptedPopup, type PopupBand, type PopupMenuHandle, type PopupMenuItem } from "./popup-menu.ts";
 import { iconHtml } from "./icon.ts";
-import { createTabStrip } from "./tab-strip.ts";
+import { findSelectLeaf, mountSelectTree, type SelectItem, type SelectTree, type SelectTreeMemory } from "./select-tree.ts";
 
-/** 一项：value = 宿主的值；label = 全名（弹层里写的）；short = 定宽钮面的缩写；icon = sprite 的 symbol id；group = 组名（换了就插组标题）。
- *  0.9.2 起：hint = 行尾的说明（纯文字，库转义；只在分类树里画）；disabled 可以是一句为什么（纯文字：灰着，那句话代替 hint 写在行尾）；
- *  children = 这一项是一个分类（分类树，见文件头），它自己的 value 只当分类的身份（记展开着哪些），选不中。 */
-export interface SelectItem { value: string; label: string; short?: string; icon?: string; group?: string; hint?: string; disabled?: boolean | string; children?: SelectItem[] }
 export type SelectFace = "label" | "short" | "icon";
 export interface SelectFieldOpts {
   items: () => SelectItem[];
   /** 受控：当前值由宿主持有。 */
   value: () => string;
-  onChange: (v: string) => void;
+  /** changing（0.9.9，只有 stayOpen 会交 true）= 按着上下键还没松；交过 true 的一定再交一次 false。 */
+  onChange: (v: string, changing: boolean) => void;
   /** 弹层压在哪一层（面板 / 弹窗里传 "modal"）；默认 menu。 */
   band?: PopupBand;
   align?: "left" | "right";
@@ -55,11 +61,13 @@ export interface SelectFieldOpts {
   /** 0.9.3：分类树的第一级画成弹层顶上的一排页签（见文件头）；默认 false。
    *  0.9.5：页签放不下收进末尾一颗「»」（页签条的 more）；写成 { moreTitle } = 「»」的悬停提示和读屏名（纯文字；true = 没有提示）。 */
   topTabs?: boolean | { moreTitle: string };
+  /** 0.9.9：选了不关（见文件头）；默认 false = 选了就关。 */
+  stayOpen?: boolean;
 }
 export interface SelectField {
   readonly el: HTMLElement;
   readonly value: string;
-  /** 值在外面改了 → 重画钮面。 */
+  /** 值在外面改了 → 重画钮面（弹层开着 = 里面的勾也换）。 */
   refresh(): void;
   dispose(): void;
 }
@@ -78,80 +86,6 @@ export function selectMenuItems(items: readonly SelectItem[], cur: string): Popu
     out.push({ id: it.value, label: it.label, icon: it.icon, checked: it.value === cur, disabled: !!it.disabled });
   }
   return out;
-}
-
-// ---- 分类树（0.9.2）----
-
-/** 分类树里画出来的一行。category = 有孩子的那种（open = 展开着）；leaf = 能选的。 */
-export interface SelectTreeRow { item: SelectItem; depth: number; kind: "category" | "leaf"; open: boolean; checked: boolean }
-
-/** 这一枝里有没有能选的项（叶子）。灰着的叶子也算（它要画出来说为什么）。 */
-function hasLeaf(it: SelectItem): boolean { return it.children ? it.children.some(hasLeaf) : true; }
-
-/** 树里第一个 value = v 的叶子（钮面用）。 */
-export function findSelectLeaf(items: readonly SelectItem[], v: string): SelectItem | undefined {
-  for (const it of items) {
-    if (it.children) { const hit = findSelectLeaf(it.children, v); if (hit) return hit; }
-    else if (it.value === v) return it;
-  }
-  return undefined;
-}
-
-/** value = v 的那一项所在的各级分类的 value（外层在前）；不在树里 = []。 */
-export function selectTreePath(items: readonly SelectItem[], v: string): string[] {
-  for (const it of items) {
-    if (it.children) { const sub = selectTreePath(it.children, v); if (sub.length || findSelectLeaf(it.children, v)) return [it.value, ...sub]; }
-  }
-  return [];
-}
-
-/** 一棵树 + 现在选着的 + 展开着哪些 → 画出来的行（收起的分类不往下走；没有叶子的分类不画）。纯函数。 */
-export function selectTreeRows(items: readonly SelectItem[], cur: string, expanded: ReadonlySet<string>, depth = 0): SelectTreeRow[] {
-  const out: SelectTreeRow[] = [];
-  for (const it of items) {
-    if (!hasLeaf(it)) continue;
-    if (it.children) {
-      const open = expanded.has(it.value);
-      out.push({ item: it, depth, kind: "category", open, checked: false });
-      if (open) out.push(...selectTreeRows(it.children, cur, expanded, depth + 1));
-    } else out.push({ item: it, depth, kind: "leaf", open: false, checked: it.value === cur });
-  }
-  return out;
-}
-
-/** 页签那一档：哪几页（第一级里有叶子的那几项）、打开时停在哪一页。cur 在哪一页就停哪一页；不在树里 = last（不是一页了 = 第一页）。纯函数。 */
-export function selectTabPages(items: readonly SelectItem[], cur: string, last?: string): { pages: SelectItem[]; page: string | undefined } {
-  const pages = items.filter(hasLeaf);
-  const home = pages.find((p) => p.children ? !!findSelectLeaf(p.children, cur) : p.value === cur);
-  const page = home?.value ?? (pages.some((p) => p.value === last) ? last : pages[0]?.value);
-  return { pages, page };
-}
-/** 一页里画的那几项：分类 = 它的孩子；叶子 = 它自己一行。 */
-function pageItems(page: SelectItem | undefined): readonly SelectItem[] { return !page ? [] : page.children ?? [page]; }
-
-const TREE_CHEV = `<svg class="wbe-tree-select-chev" viewBox="0 0 8 8" aria-hidden="true"><path d="M2.5 1.2 L6 4 L2.5 6.8 Z" fill="currentColor" stroke="none"/></svg>`;
-const TREE_CHECK = `<svg class="wbe-tree-select-check" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.2 6.4 L4.9 9 L9.8 3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-
-function treeRowsHtml(rows: readonly SelectTreeRow[]): string {
-  let html = "";
-  rows.forEach((r, i) => {
-    const it = r.item;
-    const why = typeof it.disabled === "string" ? it.disabled : "";
-    const note = why || it.hint || "";
-    const cls = `menu-item popup-menu-item wbe-tree-select-row wbe-tree-select-${r.kind}` + (r.open ? " open" : "") + (r.checked ? " on" : "");
-    const aria = r.kind === "category" ? ` aria-expanded="${r.open}"` : ` role="menuitemradio" aria-checked="${r.checked}"`;
-    const title = why ? ` title="${escapeHtml(why)}"` : "";
-    html += `<button type="button" class="${cls}" data-row="${i}" style="--wbe-depth:${r.depth}"${aria}${title}${it.disabled && r.kind === "leaf" ? " disabled" : ""}>`
-      + (r.kind === "category" ? TREE_CHEV : TREE_CHECK)
-      + `<span class="menu-item-label">${escapeHtml(it.label)}</span>`
-      + (note ? `<span class="wbe-tree-select-hint">${escapeHtml(note)}</span>` : "")
-      + `</button>`;
-  });
-  return html;
-}
-
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 }
 
 // 量文字宽用的隐藏 span（全库一只，挂 body；只量缩写宽度）
@@ -204,7 +138,7 @@ export function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): Select
     const iconW = anyIcon ? (iconEl?.getBoundingClientRect().width || 18) + px(cs.columnGap || cs.gap) : 0;
     el.style.width = `${Math.ceil(maxW + chrome + iconW)}px`;
   };
-  const refresh = () => {
+  const paintFace = () => {
     const v = opts.value();
     const items = opts.items();
     const cur = findSelectLeaf(items, v);
@@ -221,90 +155,44 @@ export function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): Select
     label!.hidden = text === "";
     sizeFixed(items);
   };
-  // 分类树：展开着哪些（跟着这个下拉活）、开着的那一个弹层
-  const expanded = new Set<string>();
-  let tree: PopupMenuHandle | null = null;
-  let lastPage: string | undefined;   // 页签那一档：上次停在哪一页（跟着这个下拉活）
+  const refresh = () => { paintFace(); open?.tree.update(opts.value()); };
+  // 分类树：展开着哪些、上次停在哪一页（跟着这个下拉活）、开着的那一个弹层
+  const memory: SelectTreeMemory = { expanded: new Set<string>() };
+  let open: { readonly popup: PopupMenuHandle; readonly tree: SelectTree } | null = null;
   const openTree = () => {
-    for (const id of selectTreePath(opts.items(), opts.value())) expanded.add(id);
-    const box = document.createElement("div");
-    box.className = "menu-panel popup-menu popup-menu--list wbe-tree-select";
-    box.setAttribute("role", "menu");
-    // 页签那一档：顶上一排页签，下面一层装行；不是这一档 = 行直接画进 box
-    let page: string | undefined;
-    let list: HTMLElement = box;
-    let layoutTabs = (): void => {};
-    if (opts.topTabs) {
-      const t = selectTabPages(opts.items(), opts.value(), lastPage);
-      page = lastPage = t.page;
-      box.classList.add("wbe-tree-select--tabs");
-      const strip = createTabStrip({
-        tabs: t.pages.map((p) => ({ id: p.value, label: p.short ?? p.label, title: p.label })), current: page ?? "",
-        onPick: (id) => { page = lastPage = id; draw(); tree?.refresh(); },
-        more: { title: typeof opts.topTabs === "object" ? opts.topTabs.moreTitle : "", band: opts.band ?? "menu" },
-      });
-      layoutTabs = () => strip.layout();
-      list = document.createElement("div"); list.className = "wbe-tree-select-page"; list.setAttribute("role", "tabpanel");
-      box.append(strip.el, list);
-    }
-    let rows: SelectTreeRow[] = [];
-    const draw = (focusValue?: string) => {
-      const all = opts.items();
-      rows = selectTreeRows(opts.topTabs ? pageItems(all.find((p) => p.value === page)) : all, opts.value(), expanded);
-      list.innerHTML = treeRowsHtml(rows);
-      const at = focusValue != null ? rows.findIndex((r) => r.item.value === focusValue) : rows.findIndex((r) => r.checked);
-      if (at >= 0) { try { (list.querySelector(`[data-row="${at}"]`) as HTMLButtonElement | null)?.focus({ preventScroll: focusValue == null }); } catch { /* 假 DOM */ } }
-    };
-    const setOpen = (r: SelectTreeRow, open: boolean) => {
-      if (open) expanded.add(r.item.value); else expanded.delete(r.item.value);
-      draw(r.item.value); h.refresh();
-    };
-    const rowOf = (t: EventTarget | null): SelectTreeRow | undefined => {
-      const b = (t as Element | null)?.closest?.("[data-row]") as HTMLElement | null;
-      return b ? rows[Number(b.dataset.row)] : undefined;
-    };
-    list.addEventListener("click", (e) => {
-      const r = rowOf(e.target);
-      if (!r) return;
-      e.stopPropagation();
-      if (r.kind === "category") { setOpen(r, !r.open); return; }
-      if (r.item.disabled) return;
-      h.close();
-      opts.onChange(r.item.value);
-      refresh();
+    const stay = !!opts.stayOpen;
+    let loose: string | null = null;   // 交过「手还没松」、还没交「定了」的那个值
+    const tree = mountSelectTree({
+      items: opts.items, value: opts.value(), topTabs: opts.topTabs, band: opts.band, memory, walk: stay,
+      emit: (v, changing) => {
+        if (!stay) popup.close();   // 照旧：先关再交值
+        loose = changing ? v : null;
+        opts.onChange(v, changing);
+        paintFace();
+      },
+      onResize: () => popup.refresh(),
     });
-    list.addEventListener("keydown", (e) => {
-      const r = rowOf(e.target);
-      if (!r) return;
-      if (e.key === "ArrowRight" && r.kind === "category" && !r.open) { e.preventDefault(); setOpen(r, true); }
-      else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        if (r.kind === "category" && r.open) { setOpen(r, false); return; }
-        const i = rows.indexOf(r);   // 往上找第一个浅一层的分类
-        for (let j = i - 1; j >= 0; j--) if (rows[j].depth < r.depth) { try { (list.querySelector(`[data-row="${j}"]`) as HTMLButtonElement | null)?.focus(); } catch { /* 假 DOM */ } break; }
-      }
-    });
-    document.body.appendChild(box);
-    draw();
-    const h = openAdoptedPopup(box, {
+    tree.el.classList.add("menu-panel", "popup-menu", "popup-menu--list");
+    document.body.appendChild(tree.el);
+    const popup = openAdoptedPopup(tree.el, {
       anchor: el, band: opts.band ?? "menu", align: opts.align ?? "left", offsetY: 4, ariaLabel: opts.ariaLabel,
-      onClose: () => { box.remove(); if (tree === h) tree = null; },
+      ...(stay ? { onArrow: tree.step, anchorScroll: "follow" as const } : {}),
+      onClose: () => {
+        tree.dispose(); open = null;
+        if (loose !== null) { const v = loose; loose = null; opts.onChange(v, false); paintFace(); }   // 按着上下键时收掉了：补那一次「定了」
+      },
     });
-    tree = h;
-    draw();   // 挂上之后再聚焦一次（假 DOM / 刚进页面时第一次聚焦不到）
-    layoutTabs();   // 露出来了才量得到宽度
+    open = { popup, tree };
+    tree.focus();   // 挂上、露出来之后：焦点放到选着的那一行、页签照真的宽度排
   };
   const onClick = (e: Event) => {
     e.stopPropagation();
-    if (opts.items().some((it) => it.children)) {
-      if (tree?.isOpen) { tree.close(); return; }
-      openTree();
-      return;
-    }
+    if (open) { open.popup.close(); return; }
+    if (opts.stayOpen || opts.items().some((it) => it.children)) { openTree(); return; }
     togglePopupMenu<string>({
       anchor: el, variant: "compact", band: opts.band ?? "menu", align: opts.align ?? "left", offsetY: 4,
       items: () => selectMenuItems(opts.items(), opts.value()),
-      onPick: (v) => { if (v.startsWith(GROUP_PREFIX)) return "keep"; opts.onChange(v); refresh(); },
+      onPick: (v) => { if (v.startsWith(GROUP_PREFIX)) return "keep"; opts.onChange(v, false); refresh(); },
     });
   };
   el.addEventListener("click", onClick);
@@ -313,7 +201,7 @@ export function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): Select
     el,
     get value() { return opts.value(); },
     refresh,
-    dispose() { el.removeEventListener("click", onClick); tree?.close(); },
+    dispose() { el.removeEventListener("click", onClick); open?.popup.close(); },
   };
 }
 

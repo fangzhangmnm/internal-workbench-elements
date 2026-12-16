@@ -3,6 +3,10 @@ export declare interface AdoptedPopupOpts extends PopupAnchorOpts {
     mountToBody?: boolean;
     /** 不重定位（节点由 CSS 钉死）——只要外点关/Escape/栈。 */
     position?: "anchor" | "css";
+    /** 0.9.9：上下键交给内容自己走（1 = 往下）。不给 = 照旧，在弹层里的按钮之间挪焦点。 */
+    onArrow?: (dir: 1 | -1) => void;
+    /** 0.9.9：弹层外面的滚动把锚带走了怎么办："close"（缺省，照旧）= 收；"follow" = 跟着锚重新摆。 */
+    anchorScroll?: "close" | "follow";
 }
 
 export declare interface AnimCurve {
@@ -492,6 +496,8 @@ export declare function mountRampEditor(o: RampEditorOpts): RampEditorHandle;
 
 export declare function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): SelectField;
 
+export declare function mountSelectTree(opts: SelectTreeOpts): SelectTree;
+
 /** 装进 host（一个会被这里清空、重画的元素）。 */
 export declare function mountTreeList(host: HTMLElement, cb: TreeListCallbacks, opts: TreeListOpts): TreeList;
 
@@ -748,7 +754,7 @@ export declare type SelectFace = "label" | "short" | "icon";
 export declare interface SelectField {
     readonly el: HTMLElement;
     readonly value: string;
-    /** 值在外面改了 → 重画钮面。 */
+    /** 值在外面改了 → 重画钮面（弹层开着 = 里面的勾也换）。 */
     refresh(): void;
     dispose(): void;
 }
@@ -757,7 +763,8 @@ export declare interface SelectFieldOpts {
     items: () => SelectItem[];
     /** 受控：当前值由宿主持有。 */
     value: () => string;
-    onChange: (v: string) => void;
+    /** changing（0.9.9，只有 stayOpen 会交 true）= 按着上下键还没松；交过 true 的一定再交一次 false。 */
+    onChange: (v: string, changing: boolean) => void;
     /** 弹层压在哪一层（面板 / 弹窗里传 "modal"）；默认 menu。 */
     band?: PopupBand;
     align?: "left" | "right";
@@ -769,6 +776,8 @@ export declare interface SelectFieldOpts {
     topTabs?: boolean | {
         moreTitle: string;
     };
+    /** 0.9.9：选了不关（见文件头）；默认 false = 选了就关。 */
+    stayOpen?: boolean;
 }
 
 /** 一项：value = 宿主的值；label = 全名（弹层里写的）；short = 定宽钮面的缩写；icon = sprite 的 symbol id；group = 组名（换了就插组标题）。
@@ -793,6 +802,34 @@ export declare function selectTabPages(items: readonly SelectItem[], cur: string
     pages: SelectItem[];
     page: string | undefined;
 };
+
+export declare interface SelectTree extends ValueControl<string> {
+    /** 走一行（1 = 往下，−1 = 往上），和按一下上下键一样。 */
+    step(dir: 1 | -1): void;
+    /** 焦点放到选着的那一行（不在这一页 = 不动），页签照现在的宽度重排。刚放进页面时叫。 */
+    focus(): void;
+}
+
+/** 展开着哪些、停在哪一页：零件自己的状态。宿主给一份 = 收掉再挂时接着用（下拉每次打开就是这样）。 */
+export declare interface SelectTreeMemory {
+    readonly expanded: Set<string>;
+    page?: string;
+}
+
+export declare interface SelectTreeOpts extends ValueControlOpts<string> {
+    items: () => SelectItem[];
+    /** 第一级画成顶上一排页签；{ moreTitle } = 放不下收进的「»」的悬停提示。树里没有分类时不起作用。 */
+    topTabs?: boolean | {
+        moreTitle: string;
+    };
+    /** 上下键走到哪就交哪（见文件头）；缺省 true。 */
+    walk?: boolean;
+    /** 「»」列出来的弹层压在哪一层；缺省 menu。 */
+    band?: PopupBand;
+    memory?: SelectTreeMemory;
+    /** 展开、收起、换页之后高度变了：弹层用来重新摆。 */
+    onResize?: () => void;
+}
 
 /** value = v 的那一项所在的各级分类的 value（外层在前）；不在树里 = []。 */
 export declare function selectTreePath(items: readonly SelectItem[], v: string): string[];

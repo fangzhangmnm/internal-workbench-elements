@@ -6,7 +6,9 @@
 
 // @public (undocumented)
 export interface AdoptedPopupOpts extends PopupAnchorOpts {
+    anchorScroll?: "close" | "follow";
     mountToBody?: boolean;
+    onArrow?: (dir: 1 | -1) => void;
     position?: "anchor" | "css";
 }
 
@@ -553,6 +555,9 @@ export function mountRampEditor(o: RampEditorOpts): RampEditorHandle;
 // @public (undocumented)
 export function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): SelectField;
 
+// @public (undocumented)
+export function mountSelectTree(opts: SelectTreeOpts): SelectTree;
+
 // @public
 export function mountTreeList(host: HTMLElement, cb: TreeListCallbacks, opts: TreeListOpts): TreeList;
 
@@ -879,8 +884,8 @@ export interface SelectFieldOpts {
     face?: SelectFace;
     // (undocumented)
     items: () => SelectItem[];
-    // (undocumented)
-    onChange: (v: string) => void;
+    onChange: (v: string, changing: boolean) => void;
+    stayOpen?: boolean;
     topTabs?: boolean | {
         moreTitle: string;
     };
@@ -915,6 +920,34 @@ export function selectTabPages(items: readonly SelectItem[], cur: string, last?:
     pages: SelectItem[];
     page: string | undefined;
 };
+
+// @public (undocumented)
+export interface SelectTree extends ValueControl<string> {
+    focus(): void;
+    step(dir: 1 | -1): void;
+}
+
+// @public
+export interface SelectTreeMemory {
+    // (undocumented)
+    readonly expanded: Set<string>;
+    // (undocumented)
+    page?: string;
+}
+
+// @public (undocumented)
+export interface SelectTreeOpts extends ValueControlOpts<string> {
+    band?: PopupBand;
+    // (undocumented)
+    items: () => SelectItem[];
+    // (undocumented)
+    memory?: SelectTreeMemory;
+    onResize?: () => void;
+    topTabs?: boolean | {
+        moreTitle: string;
+    };
+    walk?: boolean;
+}
 
 // @public
 export function selectTreePath(items: readonly SelectItem[], v: string): string[];

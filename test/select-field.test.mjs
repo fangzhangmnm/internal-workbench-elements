@@ -30,7 +30,7 @@ async function withDom(fn) {
   try { await fn(); } finally { doc.createElement = old; }
 }
 const { mountSelectField, createSelectField } = await import("../src/index.ts");
-const { selectMenuItems } = await import("../src/select-field.ts");
+const { selectMenuItems } = await import("../src/index.ts");
 const ITEMS = [
   { value: "treble", label: "高音谱号", short: "高", icon: "clef-treble", group: "常用" },
   { value: "bass", label: "低音谱号", short: "低", group: "常用" },
@@ -74,7 +74,7 @@ test("[select-field] 同一个节点再 mount = 复用文字位、不重复建�
 }));
 
 // 分类树（0.9.2，2026-12-14 Claude Opus 5.5；三维模拟屏幕工单第三节）
-const { selectTreeRows, selectTreePath, findSelectLeaf } = await import("../src/select-field.ts");
+const { selectTreeRows, selectTreePath, findSelectLeaf } = await import("../src/index.ts");
 const TREE = [
   { value: "none", label: "不模拟" },
   { value: "c:console", label: "游戏机和掌机", children: [
@@ -116,7 +116,7 @@ test("[select-field 分类树] 钮面 = 树里那一项的名字（分类的名�
 }));
 
 // 第一级做成页签（0.9.3，2026-12-14 Claude Opus 5.5；三维屏幕和画风工单第 23 件）
-const { selectTabPages } = await import("../src/select-field.ts");
+const { selectTabPages } = await import("../src/index.ts");
 test("[select-field 页签] 哪几页 = 第一级里有叶子的；打开时停在现在选着的那一项所在的那一页；不在树里 = 上次那一页，再不行 = 第一页", () => {
   const t = selectTabPages(TREE, "psp");
   eq(t.pages.map((p) => p.value).join(" "), "none c:console c:pc", "空分类不出页签；第一级的叶子也是一页");

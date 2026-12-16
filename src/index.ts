@@ -23,7 +23,9 @@ export {
   raiseFloatingWindow, joinFloatingWindowStack, floatingWindowStack,
   type FloatingWindowsConfig, type FloatingWindowSpec, type FloatingWindowHandle, type FloatingWindowGuest, type FloatingWindowShell, type PanelPos,
 } from "./float-window.ts";
-export { mountSelectField, createSelectField, selectMenuItems, selectTreeRows, selectTreePath, selectTabPages, findSelectLeaf, type SelectTreeRow, type SelectItem, type SelectFace, type SelectFieldOpts, type SelectField } from "./select-field.ts";
+// 0.9.9（2026-12-16，Claude Opus 5.5；三维 UI 预制件工单第 6 刀）：带页签的分类列表 select-tree 从下拉里抽出来，能单独挂；下拉多「选了不关」stayOpen。
+export { mountSelectTree, selectTreeRows, selectTreePath, selectTabPages, findSelectLeaf, type SelectItem, type SelectTree, type SelectTreeMemory, type SelectTreeOpts, type SelectTreeRow } from "./select-tree.ts";
+export { mountSelectField, createSelectField, selectMenuItems, type SelectFace, type SelectFieldOpts, type SelectField } from "./select-field.ts";
 // 0.4.0（2026-11-12，Claude Opus 5.5；MoonSinger 施工单 13-0 / 13-3，user 批的那一次小号）：第七件页签条、第八件面板外壳、第九件一项一行 + 小标记展开。
 export { createTabStrip, tabsThatFit, type TabSpec, type TabStripOpts, type TabStrip } from "./tab-strip.ts";
 export { openPanelShell, type PanelButton, type PanelShellOpts, type PanelShell } from "./panel-shell.ts";
