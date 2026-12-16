@@ -5,6 +5,12 @@ export declare interface AdoptedPopupOpts extends PopupAnchorOpts {
     position?: "anchor" | "css";
 }
 
+export declare interface AnimCurve {
+    keys: Keyframe_2[];
+    preWrap: WrapMode;
+    postWrap: WrapMode;
+}
+
 export declare function attachDragValue(el: HTMLElement, opts: DragValueOpts): DragValueHandle;
 
 export declare function attachInputSense<T>(input: HTMLInputElement, opts: {
@@ -17,8 +23,18 @@ export declare function attachInputSense<T>(input: HTMLInputElement, opts: {
 /** 把拖拽挂到列表上（事件委托：列表内容重画不掉）。返回拆掉的函数。列表要 position: relative（插入线按它定位）。 */
 export declare function attachTreeDrag(list: HTMLElement, opts: TreeDragOpts): () => void;
 
+/** 256 项 8-bit LUT：t = x/255 → round(v·255) clamp 0..255。curves-kernel 消费。 */
+export declare function bakeCurveLut8(c: AnimCurve): Uint8Array;
+
+/** 256×RGBA LUT：t = i/255。 */
+export declare function bakeRampLut(r: ColorRamp): Uint8ClampedArray;
+
 /** 所有开着的窗重钳一遍、再叫各自的 onViewport（和视口事件同一条路）。宿主布局变了（抽屉开合这类）时调。 */
 export declare function clampAllFloatingWindows(): void;
+
+export declare function cloneCurve(c: AnimCurve): AnimCurve;
+
+export declare function cloneRamp(r: ColorRamp): ColorRamp;
 
 export declare const closeAllPopupMenus: typeof closePopupMenu;
 
@@ -67,6 +83,12 @@ export declare interface ColorNames {
     parseInput(text: string): string | null;
     /** 输入联想的候选。 */
     search(query: string, limit?: number): ColorNameHit[];
+}
+
+export declare interface ColorRamp {
+    stops: RampStop[];
+    interp: RampInterp;
+    space: RampSpace;
 }
 
 export declare interface ColorWheelHandle {
@@ -133,6 +155,51 @@ export declare function createTabStrip<Id extends string>(opts: TabStripOpts<Id>
 /** 最上层的 popup（没有 = null）。 */
 export declare function currentPopupMenu(): PopupMenuHandle | null;
 
+export declare interface CurveEditorHandle {
+    el: HTMLElement;
+    setCurve(c: AnimCurve): void;
+    setPlotSize(px: number): void;
+    plotSize(): number;
+    redraw(): void;
+    selected(): number;
+    select(i: number): void;
+    dispose(): void;
+}
+
+export declare interface CurveEditorOpts {
+    text: CurveEditorText;
+    ariaLabel?: string;
+    selected?: number;
+    onSelect?(i: number): void;
+    selectClass?: string;
+    selectBand?: PopupBand;
+    curve: AnimCurve;
+    plotSize?: number;
+    lockEndpointsT?: boolean;
+    showIdentity?: boolean;
+    accent?: string;
+    fmt?: (t: number, v: number) => string;
+    keyStep?: number;
+    onInput(): void;
+    onCommit(): void;
+}
+
+/** 界面上的字（库里不带默认的字）。add / remove / broken / weighted / reset 也是读屏名。 */
+export declare interface CurveEditorText {
+    readonly tangent: string;
+    readonly modes: Readonly<Record<TangentMode, string>>;
+    readonly broken: string;
+    readonly weighted: string;
+    readonly reset: string;
+    readonly addKey: string;
+    readonly removeKey: string;
+}
+
+/** 结构相等（切线 / 模式 / broken 全比；浮点按 1e-12 容差）。 */
+export declare function curveEquals(a: AnimCurve, b: AnimCurve): boolean;
+
+export declare const DEFAULT_PLOT_SIZE = 200;
+
 export declare function dragBegin(ev: DragMoveEv, rect: DragRect, cur: {
     x: number;
     y: number;
@@ -189,6 +256,10 @@ export declare function dropAt(rows: readonly TreeRow[], dragged: number, at: {
     minDepth?: number;
     edge?: number;
 }): TreeDrop | null;
+
+export declare function evaluateCurve(c: AnimCurve, t: number): number;
+
+export declare function evaluateRamp(r: ColorRamp, t: number): Rgba8;
 
 /** 树里第一个 value = v 的叶子（钮面用）。 */
 export declare function findSelectLeaf(items: readonly SelectItem[], v: string): SelectItem | undefined;
@@ -332,7 +403,13 @@ export declare function floatingWindowStack(): string[];
 
 export declare const floors: Readonly<HostFloors>;
 
+/** 黑→白 = 渐变映射的恒等默认（luma 查表回自己）。 */
+export declare function grayRamp(): ColorRamp;
+
 export declare function hexToHsv(hex: string): Hsv;
+
+/** #rrggbb / #rrggbbaa → Rgba8（解析失败 → null）。 */
+export declare function hexToRgba8(hex: string): Rgba8 | null;
 
 export declare interface HostFloors {
     /** 顶部工具条群的下缘（px，视口坐标）——popup belowToolbars / notice docked-top 用。 */
@@ -357,6 +434,9 @@ export declare function iconHtml(name: IconName, opts?: {
 
 export declare type IconName = string;
 
+/** (0,0)–(1,1)：clampedAuto 两端切线都是割线 1 → 逐点恒等（bakeLut8 逐字节 lut[x] == x）。 */
+export declare function identityCurve(): AnimCurve;
+
 export declare interface InputSenseHandle {
     dispose(): void;
 }
@@ -377,6 +457,31 @@ export declare function isPopupOpen(el: HTMLElement | null): boolean;
 export declare function joinFloatingWindowStack(el: HTMLElement, id: string): FloatingWindowGuest;
 
 export declare function kelvinToHex(kelvin: number): string;
+
+declare interface Keyframe_2 {
+    t: number;
+    v: number;
+    inTan: number;
+    outTan: number;
+    inMode: TangentMode;
+    outMode: TangentMode;
+    broken: boolean;
+    inWeight?: number;
+    outWeight?: number;
+}
+export { Keyframe_2 as Keyframe }
+
+/** 建曲线：按 t 排序；同 t（|Δt| < 1e-9）后者覆盖前者；缺省切线模式 clampedAuto；建完即 refreshTangents。 */
+export declare function makeCurve(pts: Array<{
+    t: number;
+    v: number;
+} & Partial<Keyframe_2>>, wrap?: WrapMode): AnimCurve;
+
+export declare function makeCurveEditor(o: CurveEditorOpts): CurveEditorHandle;
+
+export declare function makeRamp(stops: RampStop[], interp?: RampInterp, space?: RampSpace): ColorRamp;
+
+export declare function makeRampEditor(o: RampEditorOpts): RampEditorHandle;
 
 /** 收养的菜单原地翻到的那一页（0.6.0，openMenuPage）：items + onPick 由库画；或 render 由宿主往 box 里自己画（行里要放别的控件时）。 */
 export declare interface MenuPage<Id extends string = string> {
@@ -574,11 +679,62 @@ export declare function positionPopup(popupEl: HTMLElement | null, opts?: Positi
 /** 按元素置顶（没注册过 / null = 不做）。 */
 export declare function raiseFloatingWindow(el: HTMLElement | null): void;
 
+export declare const RAMP_INTERPS: readonly RampInterp[];
+
+export declare const RAMP_SPACES: readonly RampSpace[];
+
+/** 256 段硬边渐变：第 i 段覆盖 [i/256, (i+1)/256]（双位置色标语法）。 */
+export declare function rampCssGradient(lut: Uint8ClampedArray): string;
+
+export declare interface RampEditorHandle {
+    el: HTMLElement;
+    setRamp(r: ColorRamp): void;
+    redraw(): void;
+    selected(): number;
+    select(i: number): void;
+    dispose(): void;
+}
+
+export declare interface RampEditorOpts {
+    text: RampEditorText;
+    ariaLabel?: string;
+    selected?: number;
+    selectClass?: string;
+    selectBand?: PopupBand;
+    ramp: ColorRamp;
+    onInput(): void;
+    onCommit(): void;
+    onSelect?(i: number): void;
+}
+
+/** 界面上的字（库里不带默认的字）。 */
+export declare interface RampEditorText {
+    readonly interp: string;
+    readonly interps: Readonly<Record<RampInterp, string>>;
+    readonly space: string;
+    readonly spaces: Readonly<Record<RampSpace, string>>;
+    readonly flip: string;
+    readonly addStop: string;
+    readonly removeStop: string;
+    readonly position: string;
+}
+
+export declare type RampInterp = "linear" | "constant" | "ease";
+
+export declare type RampSpace = "srgb" | "oklab";
+
+export declare interface RampStop {
+    t: number;
+    rgba: Rgba8;
+}
+
 /** 把一个宿主建好的元素登记成浮窗（先藏着；第一次 open 才置顶）。同一个元素再登记 = 先拆旧的。shell 的组合不对（见 FloatingWindowShell）= 抛。 */
 export declare function registerFloatingWindow(el: HTMLElement, spec: FloatingWindowSpec): FloatingWindowHandle;
 
 /** 模态/gate 开合后调（C3 sheet 模块的开合路径）；也可在任何布局变化后调。 */
 export declare function relayoutNotices(): void;
+
+export declare type Rgba8 = [number, number, number, number];
 
 /** 指针的竖向位置 → 第几行、在那一行里的哪里（纯函数）。y = 相对列表顶的像素；越过最后一行 = 最后一行的底。 */
 export declare function rowAtY(y: number, rowHeight: number, count: number): {
@@ -598,6 +754,12 @@ export declare interface RowNote {
 export declare function safeAreaTop(): number;
 
 export declare function sameHex(a: string | null, b: string | null): boolean;
+
+/** 运行时校验（读持久化 / 笔刷 JSON 用）：形状合法 → 归一化副本；否则 null。 */
+export declare function sanitizeCurve(raw: unknown): AnimCurve | null;
+
+/** 运行时校验（读持久化 / MCP 参数）：合法 → 归一化副本；否则 null。 */
+export declare function sanitizeRamp(raw: unknown): ColorRamp | null;
 
 export declare type SelectFace = "label" | "short" | "icon";
 
@@ -665,6 +827,8 @@ export declare interface SelectTreeRow {
 /** 一棵树 + 现在选着的 + 展开着哪些 → 画出来的行（收起的分类不往下走；没有叶子的分类不画）。纯函数。 */
 export declare function selectTreeRows(items: readonly SelectItem[], cur: string, expanded: ReadonlySet<string>, depth?: number): SelectTreeRow[];
 
+export declare function setStopColor(r: ColorRamp, i: number, rgba: Rgba8): void;
+
 /** 一行的 HTML：`<div class="wbe-row">`（头 = 名字 + 小标记 + 控件；下面是各段说明（收着）和常驻的那一块）。 */
 export declare function settingRowHtml(o: SettingRowOpts): string;
 
@@ -728,6 +892,10 @@ export declare interface TabStripOpts<Id extends string = string> {
         band?: PopupBand;
     };
 }
+
+export declare const TANGENT_MODES: readonly TangentMode[];
+
+export declare type TangentMode = "clampedAuto" | "auto" | "free" | "flat" | "linear" | "constant";
 
 export declare function toggleAdoptedPopup(el: HTMLElement, opts: AdoptedPopupOpts): PopupMenuHandle | null;
 
@@ -896,5 +1064,7 @@ export declare interface TreeRow {
 
 /** 在根上挂一次：点某一行的小标记 = 这一行下面展开那一段（同一行别的段收起），再点收。回一个解绑。 */
 export declare function wireSettingRows(root: HTMLElement): () => void;
+
+export declare type WrapMode = "clamp" | "loop" | "pingPong";
 
 export { }

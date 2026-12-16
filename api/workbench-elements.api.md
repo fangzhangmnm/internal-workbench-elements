@@ -11,6 +11,16 @@ export interface AdoptedPopupOpts extends PopupAnchorOpts {
 }
 
 // @public (undocumented)
+export interface AnimCurve {
+    // (undocumented)
+    keys: Keyframe_2[];
+    // (undocumented)
+    postWrap: WrapMode;
+    // (undocumented)
+    preWrap: WrapMode;
+}
+
+// @public (undocumented)
 export function attachDragValue(el: HTMLElement, opts: DragValueOpts): DragValueHandle;
 
 // @public (undocumented)
@@ -24,7 +34,19 @@ export function attachInputSense<T>(input: HTMLInputElement, opts: {
 export function attachTreeDrag(list: HTMLElement, opts: TreeDragOpts): () => void;
 
 // @public
+export function bakeCurveLut8(c: AnimCurve): Uint8Array;
+
+// @public
+export function bakeRampLut(r: ColorRamp): Uint8ClampedArray;
+
+// @public
 export function clampAllFloatingWindows(): void;
+
+// @public (undocumented)
+export function cloneCurve(c: AnimCurve): AnimCurve;
+
+// @public (undocumented)
+export function cloneRamp(r: ColorRamp): ColorRamp;
 
 // @public (undocumented)
 export const closeAllPopupMenus: typeof closePopupMenu;
@@ -83,6 +105,16 @@ export interface ColorNames {
     parse(text: string): string | null;
     parseInput(text: string): string | null;
     search(query: string, limit?: number): ColorNameHit[];
+}
+
+// @public (undocumented)
+export interface ColorRamp {
+    // (undocumented)
+    interp: RampInterp;
+    // (undocumented)
+    space: RampSpace;
+    // (undocumented)
+    stops: RampStop[];
 }
 
 // @public (undocumented)
@@ -160,6 +192,84 @@ export function createTabStrip<Id extends string>(opts: TabStripOpts<Id>): TabSt
 export function currentPopupMenu(): PopupMenuHandle | null;
 
 // @public (undocumented)
+export interface CurveEditorHandle {
+    // (undocumented)
+    dispose(): void;
+    // (undocumented)
+    el: HTMLElement;
+    // (undocumented)
+    plotSize(): number;
+    // (undocumented)
+    redraw(): void;
+    // (undocumented)
+    select(i: number): void;
+    // (undocumented)
+    selected(): number;
+    // (undocumented)
+    setCurve(c: AnimCurve): void;
+    // (undocumented)
+    setPlotSize(px: number): void;
+}
+
+// @public (undocumented)
+export interface CurveEditorOpts {
+    // (undocumented)
+    accent?: string;
+    // (undocumented)
+    ariaLabel?: string;
+    // (undocumented)
+    curve: AnimCurve;
+    // (undocumented)
+    fmt?: (t: number, v: number) => string;
+    // (undocumented)
+    keyStep?: number;
+    // (undocumented)
+    lockEndpointsT?: boolean;
+    // (undocumented)
+    onCommit(): void;
+    // (undocumented)
+    onInput(): void;
+    // (undocumented)
+    onSelect?(i: number): void;
+    // (undocumented)
+    plotSize?: number;
+    // (undocumented)
+    selectBand?: PopupBand;
+    // (undocumented)
+    selectClass?: string;
+    // (undocumented)
+    selected?: number;
+    // (undocumented)
+    showIdentity?: boolean;
+    // (undocumented)
+    text: CurveEditorText;
+}
+
+// @public
+export interface CurveEditorText {
+    // (undocumented)
+    readonly addKey: string;
+    // (undocumented)
+    readonly broken: string;
+    // (undocumented)
+    readonly modes: Readonly<Record<TangentMode, string>>;
+    // (undocumented)
+    readonly removeKey: string;
+    // (undocumented)
+    readonly reset: string;
+    // (undocumented)
+    readonly tangent: string;
+    // (undocumented)
+    readonly weighted: string;
+}
+
+// @public
+export function curveEquals(a: AnimCurve, b: AnimCurve): boolean;
+
+// @public (undocumented)
+export const DEFAULT_PLOT_SIZE = 200;
+
+// @public (undocumented)
 export function dragBegin(ev: DragMoveEv, rect: DragRect, cur: {
     x: number;
     y: number;
@@ -232,6 +342,12 @@ export function dropAt(rows: readonly TreeRow[], dragged: number, at: {
     minDepth?: number;
     edge?: number;
 }): TreeDrop | null;
+
+// @public (undocumented)
+export function evaluateCurve(c: AnimCurve, t: number): number;
+
+// @public (undocumented)
+export function evaluateRamp(r: ColorRamp, t: number): Rgba8;
 
 // @public
 export function findSelectLeaf(items: readonly SelectItem[], v: string): SelectItem | undefined;
@@ -331,8 +447,14 @@ export function floatingWindowStack(): string[];
 // @public (undocumented)
 export const floors: Readonly<HostFloors>;
 
+// @public
+export function grayRamp(): ColorRamp;
+
 // @public (undocumented)
 export function hexToHsv(hex: string): Hsv;
+
+// @public
+export function hexToRgba8(hex: string): Rgba8 | null;
 
 // @public (undocumented)
 export interface HostFloors {
@@ -362,6 +484,9 @@ export function iconHtml(name: IconName, opts?: {
 // @public (undocumented)
 export type IconName = string;
 
+// @public
+export function identityCurve(): AnimCurve;
+
 // @public (undocumented)
 export interface InputSenseHandle {
     // (undocumented)
@@ -388,6 +513,44 @@ export function joinFloatingWindowStack(el: HTMLElement, id: string): FloatingWi
 
 // @public (undocumented)
 export function kelvinToHex(kelvin: number): string;
+
+// @public (undocumented)
+interface Keyframe_2 {
+    // (undocumented)
+    broken: boolean;
+    // (undocumented)
+    inMode: TangentMode;
+    // (undocumented)
+    inTan: number;
+    // (undocumented)
+    inWeight?: number;
+    // (undocumented)
+    outMode: TangentMode;
+    // (undocumented)
+    outTan: number;
+    // (undocumented)
+    outWeight?: number;
+    // (undocumented)
+    t: number;
+    // (undocumented)
+    v: number;
+}
+export { Keyframe_2 as Keyframe }
+
+// @public
+export function makeCurve(pts: Array<{
+    t: number;
+    v: number;
+} & Partial<Keyframe_2>>, wrap?: WrapMode): AnimCurve;
+
+// @public (undocumented)
+export function makeCurveEditor(o: CurveEditorOpts): CurveEditorHandle;
+
+// @public (undocumented)
+export function makeRamp(stops: RampStop[], interp?: RampInterp, space?: RampSpace): ColorRamp;
+
+// @public (undocumented)
+export function makeRampEditor(o: RampEditorOpts): RampEditorHandle;
 
 // @public
 export interface MenuPage<Id extends string = string> {
@@ -610,11 +773,95 @@ export function positionPopup(popupEl: HTMLElement | null, opts?: PositionOpts):
 // @public
 export function raiseFloatingWindow(el: HTMLElement | null): void;
 
+// @public (undocumented)
+export const RAMP_INTERPS: readonly RampInterp[];
+
+// @public (undocumented)
+export const RAMP_SPACES: readonly RampSpace[];
+
+// @public
+export function rampCssGradient(lut: Uint8ClampedArray): string;
+
+// @public (undocumented)
+export interface RampEditorHandle {
+    // (undocumented)
+    dispose(): void;
+    // (undocumented)
+    el: HTMLElement;
+    // (undocumented)
+    redraw(): void;
+    // (undocumented)
+    select(i: number): void;
+    // (undocumented)
+    selected(): number;
+    // (undocumented)
+    setRamp(r: ColorRamp): void;
+}
+
+// @public (undocumented)
+export interface RampEditorOpts {
+    // (undocumented)
+    ariaLabel?: string;
+    // (undocumented)
+    onCommit(): void;
+    // (undocumented)
+    onInput(): void;
+    // (undocumented)
+    onSelect?(i: number): void;
+    // (undocumented)
+    ramp: ColorRamp;
+    // (undocumented)
+    selectBand?: PopupBand;
+    // (undocumented)
+    selectClass?: string;
+    // (undocumented)
+    selected?: number;
+    // (undocumented)
+    text: RampEditorText;
+}
+
+// @public
+export interface RampEditorText {
+    // (undocumented)
+    readonly addStop: string;
+    // (undocumented)
+    readonly flip: string;
+    // (undocumented)
+    readonly interp: string;
+    // (undocumented)
+    readonly interps: Readonly<Record<RampInterp, string>>;
+    // (undocumented)
+    readonly position: string;
+    // (undocumented)
+    readonly removeStop: string;
+    // (undocumented)
+    readonly space: string;
+    // (undocumented)
+    readonly spaces: Readonly<Record<RampSpace, string>>;
+}
+
+// @public (undocumented)
+export type RampInterp = "linear" | "constant" | "ease";
+
+// @public (undocumented)
+export type RampSpace = "srgb" | "oklab";
+
+// @public (undocumented)
+export interface RampStop {
+    // (undocumented)
+    rgba: Rgba8;
+    // (undocumented)
+    t: number;
+}
+
 // @public
 export function registerFloatingWindow(el: HTMLElement, spec: FloatingWindowSpec): FloatingWindowHandle;
 
 // @public
 export function relayoutNotices(): void;
+
+// @public (undocumented)
+export type Rgba8 = [number, number, number, number];
 
 // @public
 export function rowAtY(y: number, rowHeight: number, count: number): {
@@ -634,6 +881,12 @@ export function safeAreaTop(): number;
 
 // @public (undocumented)
 export function sameHex(a: string | null, b: string | null): boolean;
+
+// @public
+export function sanitizeCurve(raw: unknown): AnimCurve | null;
+
+// @public
+export function sanitizeRamp(raw: unknown): ColorRamp | null;
 
 // @public (undocumented)
 export type SelectFace = "label" | "short" | "icon";
@@ -716,6 +969,9 @@ export interface SelectTreeRow {
 // @public
 export function selectTreeRows(items: readonly SelectItem[], cur: string, expanded: ReadonlySet<string>, depth?: number): SelectTreeRow[];
 
+// @public (undocumented)
+export function setStopColor(r: ColorRamp, i: number, rgba: Rgba8): void;
+
 // @public
 export function settingRowHtml(o: SettingRowOpts): string;
 
@@ -771,6 +1027,12 @@ export interface TabStripOpts<Id extends string = string> {
     // (undocumented)
     tabs: readonly TabSpec<Id>[];
 }
+
+// @public (undocumented)
+export const TANGENT_MODES: readonly TangentMode[];
+
+// @public (undocumented)
+export type TangentMode = "clampedAuto" | "auto" | "free" | "flat" | "linear" | "constant";
 
 // @public (undocumented)
 export function toggleAdoptedPopup(el: HTMLElement, opts: AdoptedPopupOpts): PopupMenuHandle | null;
@@ -938,6 +1200,9 @@ export interface TreeRow {
 
 // @public
 export function wireSettingRows(root: HTMLElement): () => void;
+
+// @public (undocumented)
+export type WrapMode = "clamp" | "loop" | "pingPong";
 
 // (No @packageDocumentation comment for this package)
 

@@ -38,3 +38,8 @@ export { hsvToHex, hexToHsv, normalizeHex, sameHex, type Hsv } from "./color-mod
 export { attachDragValue, dragBegin, dragMove, type DragMoveEv, type DragRect, type DragState, type DragValueHandle, type DragValueOpts } from "./drag-value.ts";
 export { attachInputSense, type InputSenseHandle, type InputSenseItem } from "./input-sense.ts";
 export { createColorNames, kelvinToHex, type ColorCategory, type ColorNameHit, type ColorNames, type ColorWordRow, type ColorWords } from "./color-names.ts";
+// 0.9.6（2026-12-15，Claude Opus 5.5；CatsUp 绘制工单第 76 刀）：曲线编辑器 curve-editor、色带编辑器 ramp-editor（WeebPaint 的搬进来），连同各自的数学 anim-curve（Unity 式关键帧曲线）、color-ramp（色标 + 插值 + 色彩空间）。
+export { makeCurveEditor, DEFAULT_PLOT_SIZE, type CurveEditorHandle, type CurveEditorOpts, type CurveEditorText } from "./curve-editor.ts";
+export { makeRampEditor, rampCssGradient, type RampEditorHandle, type RampEditorOpts, type RampEditorText } from "./ramp-editor.ts";
+export { identityCurve, makeCurve, cloneCurve, curveEquals, evaluate as evaluateCurve, bakeLut8 as bakeCurveLut8, sanitizeCurve, TANGENT_MODES, type AnimCurve, type Keyframe, type TangentMode, type WrapMode } from "./anim-curve.ts";
+export { grayRamp, makeRamp, cloneRamp, evaluateRamp, bakeRampLut, setStopColor, sanitizeRamp, hexToRgba8, RAMP_INTERPS, RAMP_SPACES, type ColorRamp, type RampInterp, type RampSpace, type RampStop, type Rgba8 } from "./color-ramp.ts";

@@ -11,4 +11,8 @@ import "./color-model.test.mjs";   // 0.7.0 取色面板那一批：颜色换算
 import "./drag-value.test.mjs";   // 0.7.0 拖动取值核的状态机
 import "./color-names.test.mjs";   // 0.7.0 色名：解析、联想、起名
 import "./color-wheel.test.mjs";   // 0.7.0 色轮：往返不变式、输入框、吸管钮、拆干净
+import "./anim-curve.test.mjs";   // 0.9.6 曲线、色带：数学（随代码从 WeebPaint 搬来）
+import "./color-ramp.test.mjs";
+import "./curve-editor.test.mjs";   // 0.9.6 两个编辑器：几何、插入位置、建和拆、选中
+import "./ramp-editor.test.mjs";
 run();

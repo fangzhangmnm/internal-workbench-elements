@@ -139,3 +139,21 @@ wheel.setColor(hex);                                   // 外面的颜色变了�
 - `attachDragValue`（拖动取值核：pointer capture、buttons 兜底、Shift 细调；状态机 `dragBegin` / `dragMove` 是纯函数）、`attachInputSense`（文本框的输入联想：候选长什么样由数据源定）可以单独用。
 - 样式：`.wbe-cw-*`、`.wbe-color-chip`、`.wbe-input-sense*`。token：`--ink --line --bg-soft --z-popover`。吸管钮的图标 = 宿主 sprite 里的 `eyedropper`（`pickIcon` 可以换）。
 - 颜色的写法 = `"#rrggbb"`（sRGB，每个通道 8 位）。没做：alpha、别的色彩空间、色板收藏。
+
+## 曲线编辑器 `curve-editor`、色带编辑器 `ramp-editor`，连同数学 `anim-curve`、`color-ramp`（0.9.6 起）
+
+> added 2026-12-15 by Claude Opus 5.5 · 三维绘制工单第 76 刀。来历：WeebPaint v0.15.0 `src/ui/{curve-editor,ramp-editor}.ts`、`src/common/{anim-curve,color-ramp}.ts` → 这里（手感、画法、数学不改）。
+
+```ts
+import { makeCurveEditor, identityCurve, makeRampEditor, grayRamp } from "@internal/workbench-elements";
+const ed = makeCurveEditor({ curve, text, lockEndpointsT: true, selected, onSelect, onInput, onCommit });   // curve 原地改
+const re = makeRampEditor({ ramp, text, selected, onSelect, onInput, onCommit });                          // ramp 原地改
+host.append(ed.el); ed.dispose();
+```
+
+- 曲线 = Unity 的 AnimationCurve：点 + 切线把手 + 每个点的切线模式，t、v 都在 0–1。色带 = 色标 + 插值（线性 / 阶跃 / 缓和）+ 色彩空间（sRGB / OKLab）。
+- `onInput` = 样子每变一次；`onCommit` = 一次手势、一次点钮结束。宿主自己攒帧。
+- 宿主照新的值重建编辑器时：`selected` 把点着谁带回来；拖着时根元素带 `is-dragging`，这时先别重建（指针捕获会断）。
+- 色标的颜色不在编辑器里改：宿主从 `onSelect` 知道点着谁，自己接取色面板。通道也归宿主（一个通道一条曲线）。
+- 字全由宿主给（`text`）；图标要 sprite 里有 `new`、`trash-can`；颜色用 `--bg --bg-soft --ink --ink-soft --line --accent`，曲线的颜色 = `accent`，参考线和点的外圈 = `--wbe-ce-strong`（不给 = `--ink-soft`）。
+- WeebPaint 这一次不动，等它自己碰到再换成用库的；它的画画内核照旧留着自己那一份数学（烤表用），三维有测试把两份对着比。
