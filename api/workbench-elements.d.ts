@@ -778,6 +778,8 @@ export declare interface SelectFieldOpts {
     };
     /** 0.9.9：选了不关（见文件头）；默认 false = 选了就关。 */
     stayOpen?: boolean;
+    /** 0.9.9：分类树 / 选了不关的弹层开了（交它的根元素）、收了（null）。宿主自己管「点外面关菜单」「键盘归谁」的登记用；平的、选了就关的不通知。 */
+    onOpenChange?: (popup: HTMLElement | null) => void;
 }
 
 /** 一项：value = 宿主的值；label = 全名（弹层里写的）；short = 定宽钮面的缩写；icon = sprite 的 symbol id；group = 组名（换了就插组标题）。
@@ -806,7 +808,7 @@ export declare function selectTabPages(items: readonly SelectItem[], cur: string
 export declare interface SelectTree extends ValueControl<string> {
     /** 走一行（1 = 往下，−1 = 往上），和按一下上下键一样。 */
     step(dir: 1 | -1): void;
-    /** 焦点放到选着的那一行（不在这一页 = 不动），页签照现在的宽度重排。刚放进页面时叫。 */
+    /** 焦点放到选着的那一行（不在这一页 = 放到根元素上；walk: false = 不动），页签照现在的宽度重排。刚放进页面时叫。 */
     focus(): void;
 }
 

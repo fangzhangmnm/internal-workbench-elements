@@ -63,6 +63,8 @@ export interface SelectFieldOpts {
   topTabs?: boolean | { moreTitle: string };
   /** 0.9.9：选了不关（见文件头）；默认 false = 选了就关。 */
   stayOpen?: boolean;
+  /** 0.9.9：分类树 / 选了不关的弹层开了（交它的根元素）、收了（null）。宿主自己管「点外面关菜单」「键盘归谁」的登记用；平的、选了就关的不通知。 */
+  onOpenChange?: (popup: HTMLElement | null) => void;
 }
 export interface SelectField {
   readonly el: HTMLElement;
@@ -178,11 +180,11 @@ export function mountSelectField(el: HTMLElement, opts: SelectFieldOpts): Select
       anchor: el, band: opts.band ?? "menu", align: opts.align ?? "left", offsetY: 4, ariaLabel: opts.ariaLabel,
       ...(stay ? { onArrow: tree.step, anchorScroll: "follow" as const } : {}),
       onClose: () => {
-        tree.dispose(); open = null;
+        tree.dispose(); open = null; opts.onOpenChange?.(null);
         if (loose !== null) { const v = loose; loose = null; opts.onChange(v, false); paintFace(); }   // 按着上下键时收掉了：补那一次「定了」
       },
     });
-    open = { popup, tree };
+    open = { popup, tree }; opts.onOpenChange?.(tree.el);
     tree.focus();   // 挂上、露出来之后：焦点放到选着的那一行、页签照真的宽度排
   };
   const onClick = (e: Event) => {

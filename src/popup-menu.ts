@@ -369,7 +369,7 @@ function _mount(el: HTMLElement, opts: PopupAnchorOpts, hooks: MountHooks): Popu
       handle.close(); return;
     }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      if (hooks.onArrow) { e.preventDefault(); hooks.onArrow(e.key === "ArrowDown" ? 1 : -1); return; }
+      if (hooks.onArrow) { e.preventDefault(); e.stopPropagation(); hooks.onArrow(e.key === "ArrowDown" ? 1 : -1); return; }
       const btns = [...el.querySelectorAll<HTMLButtonElement>("button:not([disabled])")];
       if (!btns.length) return;
       const i = btns.indexOf(document.activeElement as HTMLButtonElement);

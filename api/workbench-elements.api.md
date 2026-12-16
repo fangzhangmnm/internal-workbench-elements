@@ -885,6 +885,7 @@ export interface SelectFieldOpts {
     // (undocumented)
     items: () => SelectItem[];
     onChange: (v: string, changing: boolean) => void;
+    onOpenChange?: (popup: HTMLElement | null) => void;
     stayOpen?: boolean;
     topTabs?: boolean | {
         moreTitle: string;

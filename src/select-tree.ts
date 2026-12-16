@@ -109,7 +109,7 @@ export interface SelectTreeOpts extends ValueControlOpts<string> {
 export interface SelectTree extends ValueControl<string> {
   /** 走一行（1 = 往下，−1 = 往上），和按一下上下键一样。 */
   step(dir: 1 | -1): void;
-  /** 焦点放到选着的那一行（不在这一页 = 不动），页签照现在的宽度重排。刚放进页面时叫。 */
+  /** 焦点放到选着的那一行（不在这一页 = 放到根元素上；walk: false = 不动），页签照现在的宽度重排。刚放进页面时叫。 */
   focus(): void;
 }
 
@@ -132,7 +132,7 @@ export function mountSelectTree(opts: SelectTreeOpts): SelectTree {
     stripKey = pagesKey(t.pages);
     strip = createTabStrip({
       tabs: tabsOf(t.pages), current: t.page ?? "",
-      onPick: (id) => { memory.page = id; draw(); focusRow(checkedRow(), true); opts.onResize?.(); },
+      onPick: (id) => { memory.page = id; draw(); focusRow(checkedRow(), true); holdFocus(); opts.onResize?.(); },
       more: { title: typeof opts.topTabs === "object" ? opts.topTabs.moreTitle : "", band: opts.band ?? "menu" },
     });
     list = document.createElement("div"); list.className = "wbe-tree-select-page"; list.setAttribute("role", "tabpanel");
@@ -147,6 +147,8 @@ export function mountSelectTree(opts: SelectTreeOpts): SelectTree {
     return b && list.contains(b) ? Number(b.dataset.row) : -1;
   };
   const focusedRow = (): number => rowIndexOf((el.getRootNode() as Document | ShadowRoot).activeElement ?? null);
+  /** 键盘要接着走，焦点不能掉到外面（选着的不在这一页、焦点那一行没了、Safari 点页签不给焦点）：里面没有焦点 = 放到根元素上。 */
+  const holdFocus = (): void => { if (walk && !el.contains((el.getRootNode() as Document | ShadowRoot).activeElement)) { el.tabIndex = -1; el.focus({ preventScroll: true }); } };
   /** 照现在的项、值、展开着哪些画。样子没变 = 只换勾（元素、滚动、焦点都不动）；变了才重搭，滚动和焦点跟着那一项留住。 */
   function draw(): void {
     const all = opts.items();
@@ -164,7 +166,7 @@ export function mountSelectTree(opts: SelectTreeOpts): SelectTree {
       const top = [el.scrollTop, list.scrollTop];
       drawn = html; list.innerHTML = html;
       el.scrollTop = top[0]!; list.scrollTop = top[1]!;
-      if (had !== undefined) focusRow(rows.findIndex((r) => r.item.value === had), true);
+      if (had !== undefined) { focusRow(rows.findIndex((r) => r.item.value === had), true); holdFocus(); }
     }
     rows.forEach((r, i) => {
       if (r.kind !== "leaf") return;
@@ -199,7 +201,7 @@ export function mountSelectTree(opts: SelectTreeOpts): SelectTree {
     pick(r.item.value, false);
   });
   el.addEventListener("keydown", (e) => {
-    if (walk && !e.defaultPrevented && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); step(e.key === "ArrowDown" ? 1 : -1); return; }
+    if (walk && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); step(e.key === "ArrowDown" ? 1 : -1); return; }
     const i = rowIndexOf(e.target), r = rows[i];
     if (!r) return;
     if (e.key === "ArrowRight" && r.kind === "category" && !r.open) { e.preventDefault(); setOpen(r, true); }
@@ -216,7 +218,7 @@ export function mountSelectTree(opts: SelectTreeOpts): SelectTree {
   return {
     el, step,
     update(v) { cur = v; draw(); },
-    focus() { focusRow(checkedRow(), true); strip?.layout(); },
+    focus() { focusRow(checkedRow(), true); holdFocus(); strip?.layout(); },
     dispose() {
       dead = true;
       if (walk) { window.removeEventListener("keyup", onKeyUp, true); window.removeEventListener("blur", settle); }

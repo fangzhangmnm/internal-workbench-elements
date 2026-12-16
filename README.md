@@ -84,6 +84,7 @@ f.dispose();
 - **`stayOpen: true`（下拉的一格，可以不写）**：点一项 = 交值、勾换过去、弹层留着；点外面、Esc、再点一次钮才收。↑ ↓ 走到哪一项就交哪一项，`onChange(值, changing)` 按着不放 = true、松开再交一次 false。钮被滚动带走 = 弹层跟着走。平的一列也这样画（分组小标题照画，图标不画）。不写 = 和以前一样。
 - **外面换了值 = `refresh()`**：钮面和开着的弹层里的勾一起换；展开着哪些、停在哪一页、滚到哪、焦点都不动。宿主不认人选的那一项，也叫一次 `refresh()`。
 - **`mountSelectTree({ value, emit, items, topTabs })`** = 弹层里那一块单独挂，照 `value-control` 的写法（`el` / `update` / `dispose`，多 `step`、`focus`）。宿主给 `el` 定高或最高，页签不动、下面自己滚。规矩全文在 `src/select-tree.ts` 文件头。
+- `onOpenChange(弹层 | null)`：弹层开了、收了告诉宿主（宿主自己管「点外面关菜单」「键盘归谁」时登记用）。
 - 弹层（`openAdoptedPopup`）为它多两格可以不写的：`onArrow`（上下键交给内容自己走）、`anchorScroll: "follow"`。
 
 ## 页签条 `tab-strip`、面板外壳 `panel-shell`、一项一行 `setting-row`（0.4.0 起）
