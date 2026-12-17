@@ -19,6 +19,7 @@
 //   · 行尾的「状态」（行的 status）：一个底图 + 几个角标（底图下角挂的小图标，底图在角标的位置挖一个洞），合成在一格里；底图、角标是什么、什么意思归宿主。
 //   · 点状态 / 按住划过几行的状态 = cb.status(划过的几行, { alt })：第一行是按下的那一行，照什么改归宿主（一次划完只交一次 = 宿主落成一步）。
 //   · 「…」（行的 menu）：带 menu 的行画一颗「…」（0.9.1 起每一行，user 12-14「我觉得放一个状态一个...还是够的啊，ipad右键不方便」），点了 = cb.menu(行, 那颗钮)，菜单归宿主；宿主给了 cb.menu = 不再画改名的笔，改名由宿主叫 startRename(行)。
+// 0.10.1（2026-12-17，Claude Opus 5.5；三维层次控件工单）：drop 多交一个 onto = 落在那一行上还是插在缝里。
 // 0.10.0（2026-12-17，Claude Opus 5.5；三维绘制工单第 91 刀，user 批升小号）：行的短字 tag = 名字后面几个字（图层的混合模式、不透明度），不是钮：点它和点这一行一样；名字太长时让名字缩，短字不缩。
 // 没做的：键盘上下走。
 import { iconHtml } from "./icon.ts";
@@ -66,8 +67,9 @@ export interface TreeListCallbacks {
   count(row: string): void;
   cell(row: string, cell: string): void;
   rename(row: string, name: string): void;
-  /** 拖到了 parent 那一行底下、before 那一行前面（null = 排最后）。 */
-  drop(row: string, parent: string, before: string | null): void;
+  /** 拖到了 parent 那一行底下、before 那一行前面（null = 排最后）。
+   *  onto（0.10.1）= true：落在 parent 那一行上（不是行间的缝，这时 before = null），放在里面的哪里由宿主定；不理它 = 照排最后。 */
+  drop(row: string, parent: string, before: string | null, onto: boolean): void;
   /** 右键一行、手指长按一行没挪。不给 = 右键什么都不做。 */
   context?(row: string): void;
   /** 点了一行的状态、或者按住从一行的状态划过几行（0.9.0）：rows = 划过的几行，第一个是按下的那一行，照划过的先后、不重复；alt = 按着 Alt / Option（单击时）。
@@ -161,7 +163,7 @@ export function mountTreeList(host: HTMLElement, cb: TreeListCallbacks, opts: Tr
     onDrop: (i, d: TreeDrop) => {
       const row = input.rows[i], parent = input.rows[d.parent];
       if (!row || !parent) return;   // 最外层没有父亲的那一行 = 不收
-      cb.drop(row.id, parent.id, d.kind === "insert" && d.before !== null ? input.rows[d.before]?.id ?? null : null);
+      cb.drop(row.id, parent.id, d.kind === "insert" && d.before !== null ? input.rows[d.before]?.id ?? null : null, d.kind === "into");
     },
     onHold: (i) => { const row = input.rows[i]; if (row) cb.context?.(row.id); },
   });

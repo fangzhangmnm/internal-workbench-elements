@@ -1004,8 +1004,9 @@ export declare interface TreeListCallbacks {
     count(row: string): void;
     cell(row: string, cell: string): void;
     rename(row: string, name: string): void;
-    /** 拖到了 parent 那一行底下、before 那一行前面（null = 排最后）。 */
-    drop(row: string, parent: string, before: string | null): void;
+    /** 拖到了 parent 那一行底下、before 那一行前面（null = 排最后）。
+     *  onto（0.10.1）= true：落在 parent 那一行上（不是行间的缝，这时 before = null），放在里面的哪里由宿主定；不理它 = 照排最后。 */
+    drop(row: string, parent: string, before: string | null, onto: boolean): void;
     /** 右键一行、手指长按一行没挪。不给 = 右键什么都不做。 */
     context?(row: string): void;
     /** 点了一行的状态、或者按住从一行的状态划过几行（0.9.0）：rows = 划过的几行，第一个是按下的那一行，照划过的先后、不重复；alt = 按着 Alt / Option（单击时）。

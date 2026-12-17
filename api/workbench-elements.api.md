@@ -1122,7 +1122,7 @@ export interface TreeListCallbacks {
     // (undocumented)
     count(row: string): void;
     drawer?(row: string, el: HTMLElement): void;
-    drop(row: string, parent: string, before: string | null): void;
+    drop(row: string, parent: string, before: string | null, onto: boolean): void;
     // (undocumented)
     expand(row: string, open: boolean): void;
     menu?(row: string, anchor: HTMLElement): void;
