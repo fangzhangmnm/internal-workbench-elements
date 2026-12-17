@@ -1192,6 +1192,10 @@ export interface TreeListRow {
     readonly rename: boolean;
     // Warning: (ae-forgotten-export) The symbol "TreeListStatus" needs to be exported by the entry point index.d.ts
     readonly status?: TreeListStatus;
+    readonly tag?: {
+        readonly text: string;
+        readonly label: string;
+    };
     readonly unnamed?: boolean;
 }
 

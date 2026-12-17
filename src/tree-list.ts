@@ -19,6 +19,7 @@
 //   · 行尾的「状态」（行的 status）：一个底图 + 几个角标（底图下角挂的小图标，底图在角标的位置挖一个洞），合成在一格里；底图、角标是什么、什么意思归宿主。
 //   · 点状态 / 按住划过几行的状态 = cb.status(划过的几行, { alt })：第一行是按下的那一行，照什么改归宿主（一次划完只交一次 = 宿主落成一步）。
 //   · 「…」（行的 menu）：带 menu 的行画一颗「…」（0.9.1 起每一行，user 12-14「我觉得放一个状态一个...还是够的啊，ipad右键不方便」），点了 = cb.menu(行, 那颗钮)，菜单归宿主；宿主给了 cb.menu = 不再画改名的笔，改名由宿主叫 startRename(行)。
+// 0.10.0（2026-12-17，Claude Opus 5.5；三维绘制工单第 91 刀，user 批升小号）：行的短字 tag = 名字后面几个字（图层的混合模式、不透明度），不是钮：点它和点这一行一样；名字太长时让名字缩，短字不缩。
 // 没做的：键盘上下走。
 import { iconHtml } from "./icon.ts";
 import { attachTreeDrag, rowAtTops, type TreeDrop } from "./tree-drag.ts";
@@ -41,6 +42,8 @@ export interface TreeListRow {
   readonly marks: readonly string[];
   /** 「×N」那颗钮：n = 几份、open = 摊开着。 */
   readonly count?: { readonly n: number; readonly open: boolean };
+  /** 名字后面的短字（0.10.0）：text = 几个字，label = 悬停提示说清是什么（都是纯文字）。只是显示，不是钮。不写 = 没有。 */
+  readonly tag?: { readonly text: string; readonly label: string };
   readonly cells: readonly TreeListCell[];
   readonly rename: boolean;
   readonly drag: boolean;
@@ -209,6 +212,7 @@ export function mountTreeList(host: HTMLElement, cb: TreeListCallbacks, opts: Tr
     const name = document.createElement("span");
     name.className = `wbe-tree-name${r.unnamed ? " is-unnamed" : ""}`; name.textContent = r.label; name.title = r.unnamed ? `${r.label}${T.unnamedSuffix}` : r.label;
     row.append(name);
+    if (r.tag) { const g = document.createElement("span"); g.className = "wbe-tree-tag"; g.textContent = r.tag.text; g.title = r.tag.label; row.append(g); }
     if (r.count) {
       const c = document.createElement("button");
       c.type = "button"; c.className = "wbe-tree-count"; c.dataset.act = "count"; c.textContent = `×${r.count.n}`; c.setAttribute("aria-expanded", String(r.count.open)); c.title = r.count.open ? T.mergeCopies : T.spreadCopies;

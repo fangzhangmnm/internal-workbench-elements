@@ -123,6 +123,7 @@ f.dispose();
 - token：`--ink --line --bg --accent --accent-soft --ink-soft`，`--wbe-tree-hover`（没给 = 淡灰）。
 - `attachTreeDrag` 可以单独用：行元素带 `data-index`，第 i 行摆在 i × `rowHeight`；落点的判法是纯函数 `dropAt`、`rowAtY`。
 - **行尾的状态、「…」、划过去批量改（0.9.0 起）**：行带 `status`（`{ icon, dim?, badges: [{ icon, corner }], label }`）= 最右边一格，底图 + 角标用代码合成（底图在角标的位置挖洞，不为每种组合各画一张）；点了、按住划过几行 = 回调 `status(划过的几行, { alt })`，第一个是按下的那一行，一次划完只交一次。行带 `menu: true` = 这一行画一颗「…」（0.9.1 起每一行都画；0.9.0 只在选中、现在在这一层的行上），点了 = `menu(行, 那颗钮)`，菜单归宿主；给了 `menu` 回调就不再画改名的笔，改名由宿主叫 `startRename(行)`。三样状态是什么意思、页头「点状态改哪一样」都归宿主（三维的页头三选一在它自己的适配器里）。
+- **短字（0.10.0 起）**：行带 `tag`（`{ text, label }`）= 名字后面几个字（图层的混合模式、不透明度），`label` = 悬停提示。只是显示，不是钮：点它和点这一行一样。
 - **抽屉（0.8.0 起）**：一行带 `drawer`（一个记号字符串）= 这一行下面挂一个抽屉。库建一个空元素交给回调 `drawer(行, el)`，里面放什么归宿主（库不认识）；高度由里面的东西撑开，库量（ResizeObserver），变了就重新摆。记号和上次一样 = 不重填（正在里面打字不被打断），不一样 = 清空、再叫一次 `drawer`。行的位置照前面的行和抽屉累计，看得见的那一段二分找；拖拽照同一张表（`attachTreeDrag` 的 `rowTop` / `rowSpan` / `rowAt`，纯函数 `rowAtTops`）。没有抽屉时和 0.7 一模一样。样子：`.wbe-tree-drawer`，token `--wbe-tree-drawer-bg`；带抽屉的行多一个类 `has-drawer`。
 
 ## 取色面板那一批：色轮 `color-wheel`、色名 `color-names`、`color-model`、`drag-value`、`input-sense`（0.7.0 起）

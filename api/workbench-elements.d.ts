@@ -1056,6 +1056,11 @@ export declare interface TreeListRow {
         readonly n: number;
         readonly open: boolean;
     };
+    /** 名字后面的短字（0.10.0）：text = 几个字，label = 悬停提示说清是什么（都是纯文字）。只是显示，不是钮。不写 = 没有。 */
+    readonly tag?: {
+        readonly text: string;
+        readonly label: string;
+    };
     readonly cells: readonly TreeListCell[];
     readonly rename: boolean;
     readonly drag: boolean;
