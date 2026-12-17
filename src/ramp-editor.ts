@@ -22,7 +22,7 @@ import { createSelectField, type SelectField } from "./select-field.ts";
 import type { PopupBand } from "./popup-menu.ts";
 import { iconHtml } from "./icon.ts";
 import { keyboardNudge } from "./curve-editor.ts";
-import type { ValueControl, ValueControlOpts } from "./value-control.ts";
+import type { ControlKeys, ValueControl, ValueControlOpts } from "./value-control.ts";
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
@@ -81,12 +81,12 @@ export function mountRampEditor(o: RampEditorOpts): RampEditorHandle {
   let waiting: ColorRamp | null = null;   // 手还按着时外面来的
   const emit = (changing: boolean): void => o.emit(cloneRamp(ramp), changing);
   let sel = o.selected !== undefined && o.selected >= 0 && o.selected < ramp.stops.length ? o.selected : -1;
-  const tx = o.text;
+  const tx = o.text, hosted = o.keyboard === "host";
   let lastSel = sel;
 
   const el = document.createElement("div");
   el.className = "wbe-ramp-editor";
-  el.tabIndex = 0;
+  if (!hosted) el.tabIndex = 0;
   if (o.ariaLabel) el.setAttribute("aria-label", o.ariaLabel);
   el.innerHTML =
     `<div class="wbe-re-bar-wrap"><div class="wbe-re-bar"></div></div>` +
@@ -183,7 +183,7 @@ export function mountRampEditor(o: RampEditorOpts): RampEditorHandle {
     if (i < 0 || !ramp.stops[i]) return;
     sel = i;
     changed = false; waiting = null;
-    el.focus?.({ preventScroll: true });
+    if (!hosted) el.focus?.({ preventScroll: true });
     el.classList.add("is-dragging");   // 只管样子（同 curve-editor）
     drag = { id: e.pointerId, st: { mode: "rel", x: clamp01(ramp.stops[i].t), y: 0, lastPx: e.clientX, lastPy: e.clientY } };
     redraw();
@@ -224,21 +224,23 @@ export function mountRampEditor(o: RampEditorOpts): RampEditorHandle {
   delBtn.addEventListener("click", onDel);
   flipBtn.addEventListener("click", onFlip);
 
-  const onKey = (e: KeyboardEvent) => {
-    if (sel < 0 || !ramp.stops[sel]) return;
-    if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); e.stopPropagation(); onDel(); return; }
-    const n = keyboardNudge(e.key, e.shiftKey, 1 / 255);
-    if (!n || n.dt === 0) return;
-    e.preventDefault(); e.stopPropagation();
+  const onEditKey = (key: string, shift: boolean): boolean => {
+    if (sel < 0 || !ramp.stops[sel]) return false;
+    if (key === "Delete" || key === "Backspace") { onDel(); return true; }
+    const n = keyboardNudge(key, shift, 1 / 255);
+    if (!n || n.dt === 0) return false;
     sel = moveStop(ramp, sel, clamp01(ramp.stops[sel].t + n.dt));
     commitChange();
+    return true;
   };
-  el.addEventListener("keydown", onKey);
+  const onKey = (e: KeyboardEvent) => { if (onEditKey(e.key, e.shiftKey)) { e.preventDefault(); e.stopPropagation(); } };
+  const keyboard: ControlKeys = { keys: ["ArrowLeft", "ArrowRight", "Delete", "Backspace"], key: (e) => { if (e.kind === "down") onEditKey(e.key, e.shift); } };
+  if (!hosted) el.addEventListener("keydown", onKey);
 
   redraw();
 
   return {
-    el,
+    el, keyboard,
     update,
     selected: () => sel,
     selectedStop: () => (sel < 0 ? null : cloneRamp(ramp).stops[sel]),

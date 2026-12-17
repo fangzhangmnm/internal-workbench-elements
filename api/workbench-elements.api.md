@@ -170,6 +170,24 @@ export function configureFloatingWindows(c: FloatingWindowsConfig): void;
 export function configureFloors(f: Partial<HostFloors>): void;
 
 // @public
+export interface ControlKeyEvent {
+    // (undocumented)
+    readonly key: string;
+    // (undocumented)
+    readonly kind: "down" | "up";
+    // (undocumented)
+    readonly shift: boolean;
+}
+
+// @public
+export interface ControlKeys {
+    // (undocumented)
+    key(e: ControlKeyEvent): void;
+    // (undocumented)
+    readonly keys: readonly string[];
+}
+
+// @public
 export function createColorNames(data?: ColorWords | null): ColorNames;
 
 // @public
@@ -1205,12 +1223,14 @@ export interface ValueControl<Value> {
     dispose(): void;
     // (undocumented)
     readonly el: HTMLElement;
+    readonly keyboard?: ControlKeys;
     update(value: Value): void;
 }
 
 // @public
 export interface ValueControlOpts<Value> {
     emit(value: Value, changing: boolean): void;
+    readonly keyboard?: "host";
     readonly value: Value;
 }
 

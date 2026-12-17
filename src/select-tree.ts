@@ -9,10 +9,11 @@
 //   · 键盘：↑ ↓ 走行（到头不绕回去），→ 展开、← 收起（在叶子上 ← = 跳到它的分类），回车 / 空格 = 点。
 //     walk（缺省 true）= 走到哪片叶子就交哪片（分类行不交）：按着的每一下 emit(值, true)，松开再交一次 emit(值, false)。
 //     walk: false = 走行不交值，↑ ↓ 也不归这里管（选了就关的下拉：归弹层）。
+//   · keyboard: "host"（0.9.10，value-control 的写法）= 键由宿主送：不用浏览器的焦点，走到哪一行自己记着，那一行带类 .wbe-tree-select-at（样子归宿主）；松开也由宿主送。
 //   · 样子：根元素 .wbe-tree-select，高度由宿主定（不定 = 照内容），长了谁滚也由宿主定；行 = 宿主的 .menu-item。
 import type { PopupBand } from "./popup-menu.ts";
 import { createTabStrip, type TabStrip } from "./tab-strip.ts";
-import type { ValueControl, ValueControlOpts } from "./value-control.ts";
+import type { ControlKeys, ValueControl, ValueControlOpts } from "./value-control.ts";
 
 /** 一项：value = 宿主的值；label = 全名（弹层里写的）；short = 定宽钮面的缩写；icon = sprite 的 symbol id；group = 组名（换了就插组标题）。
  *  0.9.2 起：hint = 行尾的说明（纯文字，库转义；只在分类树里画）；disabled 可以是一句为什么（纯文字：灰着，那句话代替 hint 写在行尾）；
@@ -114,7 +115,7 @@ export interface SelectTree extends ValueControl<string> {
 }
 
 export function mountSelectTree(opts: SelectTreeOpts): SelectTree {
-  const walk = opts.walk ?? true, memory: SelectTreeMemory = opts.memory ?? { expanded: new Set<string>() };
+  const walk = opts.walk ?? true, hosted = opts.keyboard === "host", memory: SelectTreeMemory = opts.memory ?? { expanded: new Set<string>() };
   let cur = opts.value, loose = false, dead = false;   // loose = 交过「手还没松」，等松开
   let rows: SelectTreeRow[] = [], drawn = "";
   const el = document.createElement("div");
@@ -141,14 +142,21 @@ export function mountSelectTree(opts: SelectTreeOpts): SelectTree {
 
   const buttonAt = (i: number): HTMLButtonElement | null => list.querySelector(`[data-row="${i}"]`) as HTMLButtonElement | null;
   const checkedRow = (): number => rows.findIndex((r) => r.checked);
-  const focusRow = (i: number, still = false): void => { if (i >= 0) buttonAt(i)?.focus({ preventScroll: still }); };
+  let at: string | undefined;   // 键由宿主送时：走到哪一行（那一项的 value）；不在这一页、收起来了 = 不作数
+  const markAt = (): void => { rows.forEach((r, i) => buttonAt(i)?.classList.toggle("wbe-tree-select-at", r.item.value === at)); };
+  const focusRow = (i: number, still = false): void => {
+    if (i < 0) return;
+    if (!hosted) { buttonAt(i)?.focus({ preventScroll: still }); return; }
+    at = rows[i]?.item.value; markAt();
+    if (!still) buttonAt(i)?.scrollIntoView({ block: "nearest" });
+  };
   const rowIndexOf = (t: EventTarget | null): number => {
     const b = (t as Element | null)?.closest?.("[data-row]") as HTMLElement | null;
     return b && list.contains(b) ? Number(b.dataset.row) : -1;
   };
-  const focusedRow = (): number => rowIndexOf((el.getRootNode() as Document | ShadowRoot).activeElement ?? null);
+  const focusedRow = (): number => hosted ? rows.findIndex((r) => r.item.value === at) : rowIndexOf((el.getRootNode() as Document | ShadowRoot).activeElement ?? null);
   /** 键盘要接着走，焦点不能掉到外面（选着的不在这一页、焦点那一行没了、Safari 点页签不给焦点）：里面没有焦点 = 放到根元素上。 */
-  const holdFocus = (): void => { if (walk && !el.contains((el.getRootNode() as Document | ShadowRoot).activeElement)) { el.tabIndex = -1; el.focus({ preventScroll: true }); } };
+  const holdFocus = (): void => { if (walk && !hosted && !el.contains((el.getRootNode() as Document | ShadowRoot).activeElement)) { el.tabIndex = -1; el.focus({ preventScroll: true }); } };
   /** 照现在的项、值、展开着哪些画。样子没变 = 只换勾（元素、滚动、焦点都不动）；变了才重搭，滚动和焦点跟着那一项留住。 */
   function draw(): void {
     const all = opts.items();
@@ -173,6 +181,7 @@ export function mountSelectTree(opts: SelectTreeOpts): SelectTree {
       const b = buttonAt(i); if (!b) return;
       b.classList.toggle("on", r.checked); b.setAttribute("aria-checked", String(r.checked));
     });
+    if (hosted) markAt();
   }
   const setOpen = (r: SelectTreeRow, open: boolean): void => {
     if (open) memory.expanded.add(r.item.value); else memory.expanded.delete(r.item.value);
@@ -200,28 +209,38 @@ export function mountSelectTree(opts: SelectTreeOpts): SelectTree {
     if (walk) focusRow(i, true);   // Safari 点按钮不给焦点：补上，接着按上下键从这一行走
     pick(r.item.value, false);
   });
-  el.addEventListener("keydown", (e) => {
-    if (walk && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); step(e.key === "ArrowDown" ? 1 : -1); return; }
-    const i = rowIndexOf(e.target), r = rows[i];
-    if (!r) return;
-    if (e.key === "ArrowRight" && r.kind === "category" && !r.open) { e.preventDefault(); setOpen(r, true); }
-    else if (e.key === "ArrowLeft") {
-      e.preventDefault();
-      if (r.kind === "category" && r.open) { setOpen(r, false); return; }
-      for (let j = i - 1; j >= 0; j--) if (rows[j]!.depth < r.depth) { focusRow(j); break; }   // 往上找第一个浅一层的分类
-    }
-  });
+  /** 一下键对着第 i 行做什么；交回做了没有。 */
+  const rowKey = (key: string, i: number): boolean => {
+    if (walk && (key === "ArrowDown" || key === "ArrowUp")) { step(key === "ArrowDown" ? 1 : -1); return true; }
+    const r = rows[i];
+    if (!r) return false;
+    if (key === "ArrowRight" && r.kind === "category" && !r.open) { setOpen(r, true); return true; }
+    if (key !== "ArrowLeft") return false;
+    if (r.kind === "category" && r.open) { setOpen(r, false); return true; }
+    for (let j = i - 1; j >= 0; j--) if (rows[j]!.depth < r.depth) { focusRow(j); break; }   // 往上找第一个浅一层的分类
+    return true;
+  };
+  if (!hosted) el.addEventListener("keydown", (e) => { if (rowKey(e.key, rowIndexOf(e.target))) e.preventDefault(); });
+  const isWalkKey = (key: string): boolean => key === "ArrowDown" || key === "ArrowUp";
+  const keyboard: ControlKeys = {
+    keys: walk ? ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"] : ["ArrowLeft", "ArrowRight"],   // 不要回车、空格：宿主那边回车多半是「确定」
+    key: (e) => {
+      if (e.kind === "up") { if (isWalkKey(e.key)) settle(); return; }
+      const i = focusedRow();
+      rowKey(e.key, i >= 0 ? i : checkedRow());
+    },
+  };
   // 松开上下键 = 定了。听在 window 上：按着时焦点可能被宿主挪走；窗口失焦收不到松开，也算定了
-  const onKeyUp = (e: KeyboardEvent): void => { if (e.key === "ArrowDown" || e.key === "ArrowUp") settle(); };
-  if (walk) { window.addEventListener("keyup", onKeyUp, true); window.addEventListener("blur", settle); }
+  const onKeyUp = (e: KeyboardEvent): void => { if (isWalkKey(e.key)) settle(); };
+  if (walk && !hosted) { window.addEventListener("keyup", onKeyUp, true); window.addEventListener("blur", settle); }
   draw();
   return {
-    el, step,
+    el, step, keyboard,
     update(v) { cur = v; draw(); },
     focus() { focusRow(checkedRow(), true); holdFocus(); strip?.layout(); },
     dispose() {
       dead = true;
-      if (walk) { window.removeEventListener("keyup", onKeyUp, true); window.removeEventListener("blur", settle); }
+      if (walk && !hosted) { window.removeEventListener("keyup", onKeyUp, true); window.removeEventListener("blur", settle); }
       strip?.dispose(); el.remove();
     },
   };

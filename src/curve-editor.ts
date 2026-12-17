@@ -29,7 +29,7 @@ import { dragMove, type DragState } from "./drag-value.ts";
 import { createSelectField, type SelectField } from "./select-field.ts";
 import type { PopupBand } from "./popup-menu.ts";
 import { iconHtml } from "./icon.ts";
-import type { ValueControl, ValueControlOpts } from "./value-control.ts";
+import type { ControlKeys, ValueControl, ValueControlOpts } from "./value-control.ts";
 
 // ---- 纯函数 ----
 
@@ -155,11 +155,11 @@ export function mountCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
   const lockEnds = o.lockEndpointsT ?? false;
   const keyStep = o.keyStep ?? 1 / 255;
   let sel = o.selected !== undefined && o.selected >= 0 && o.selected < curve.keys.length ? o.selected : -1, lastSel = sel;
-  const tx = o.text;
+  const tx = o.text, hosted = o.keyboard === "host";
 
   const el = document.createElement("div");
   el.className = "wbe-curve-editor";
-  el.tabIndex = 0;
+  if (!hosted) el.tabIndex = 0;
   if (o.ariaLabel) el.setAttribute("aria-label", o.ariaLabel);
   if (o.accent) el.style.setProperty("--curve-accent", o.accent);
   el.innerHTML =
@@ -362,7 +362,7 @@ export function mountCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
     e.preventDefault();
     try { plot.setPointerCapture(e.pointerId); } catch { /* 容忍 */ }
     changedInGesture = false; waiting = null;
-    el.focus?.({ preventScroll: true });
+    if (!hosted) el.focus?.({ preventScroll: true });
     el.classList.add("is-dragging");   // 只管样子（宿主的光标）
     if (keyEl) {
       const i = parseInt(keyEl.dataset.i || "-1", 10);
@@ -457,18 +457,20 @@ export function mountCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
   resetBtn.addEventListener("click", onReset);
 
   // 键盘（桌面）：方向键微调选中 key（shift ×10）；Delete/Backspace 删
-  const onKey = (e: KeyboardEvent) => {
-    if (sel < 0 || !curve.keys[sel]) return;
-    if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); e.stopPropagation(); onDel(); return; }
-    const n = keyboardNudge(e.key, e.shiftKey, keyStep);
-    if (!n) return;
-    e.preventDefault(); e.stopPropagation();
+  const onEditKey = (key: string, shift: boolean): boolean => {
+    if (sel < 0 || !curve.keys[sel]) return false;
+    if (key === "Delete" || key === "Backspace") { onDel(); return true; }
+    const n = keyboardNudge(key, shift, keyStep);
+    if (!n) return false;
     const k = curve.keys[sel];
     const lockT = lockEnds && (sel === 0 || sel === curve.keys.length - 1);
     sel = moveKey(curve, sel, clamp01(k.t + (lockT ? 0 : n.dt)), clamp01(k.v + n.dv), { lockT });
     redraw(); emit(false);
+    return true;
   };
-  el.addEventListener("keydown", onKey);
+  const onKey = (e: KeyboardEvent) => { if (onEditKey(e.key, e.shiftKey)) { e.preventDefault(); e.stopPropagation(); } };
+  const keyboard: ControlKeys = { keys: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Delete", "Backspace"], key: (e) => { if (e.kind === "down") onEditKey(e.key, e.shift); } };
+  if (!hosted) el.addEventListener("keydown", onKey);
 
   // gizmo 显隐两档（参考窗同款）：idle 淡 / hover 设备 away 全隐
   let idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -495,7 +497,7 @@ export function mountCurveEditor(o: CurveEditorOpts): CurveEditorHandle {
   redraw();
 
   return {
-    el,
+    el, keyboard,
     update,
     setPlotSize(px: number) { plotPx = Math.max(MIN_PLOT_SIZE, Math.round(px)); applyPlotSize(); redraw(); },
     plotSize: () => plotPx,

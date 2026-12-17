@@ -132,6 +132,18 @@ test("[color-wheel] 色相条的键盘：左右 ±1，按着 Shift ±10，夹在
   w.dispose();
 }));
 
+test("[color-wheel] keyboard: \"host\"：元素上不听键盘、不要焦点；最后按的是色相条，送来的方向键才动它", () => withDom(() => {
+  const host = node(), picks = [];
+  const w = mount(host, { value: "#ff0000", emit: (h) => picks.push(h), text: TEXT, keyboard: "host" });
+  const { hue, pad } = parts(host), send = (kind, key, shift = false) => w.keyboard.key({ kind, key, shift });
+  eq(hue.tabIndex, -1); hue.fire("keydown", { key: "ArrowRight" }); eq(picks.length, 0);
+  assert(w.keyboard.keys.includes("ArrowRight"));
+  w.el.fire("pointerdown", { target: pad }); send("down", "ArrowRight"); eq(picks.length, 0, "按的是方块");
+  w.el.fire("pointerdown", { target: hue }); send("down", "ArrowRight", true); send("up", "ArrowRight", true);
+  eq(hue.getAttribute("aria-valuenow"), "10"); eq(picks.length, 1);
+  w.dispose(); eq(w.el.listenerCount(), 0);
+}));
+
 test("[color-wheel] 吸管钮：给了回调才画，点了叫回调；图标 = sprite 的 use，名字里的怪字符去掉", () => withDom(() => {
   const host = node(); let asked = 0;
   const w = mount(host, { value: "#000000", emit: () => {}, onPickRequest: () => { asked++; }, text: TEXT, pickIcon: "eye\"dropper" });

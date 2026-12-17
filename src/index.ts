@@ -46,4 +46,5 @@ export { mountRampEditor, rampCssGradient, type RampEditorHandle, type RampEdito
 export { identityCurve, makeCurve, cloneCurve, curveEquals, evaluate as evaluateCurve, bakeLut8 as bakeCurveLut8, sanitizeCurve, TANGENT_MODES, type AnimCurve, type Keyframe, type TangentMode, type WrapMode } from "./anim-curve.ts";
 export { grayRamp, makeRamp, cloneRamp, rampEquals, evaluateRamp, bakeRampLut, setStopColor, sanitizeRamp, hexToRgba8, RAMP_INTERPS, RAMP_SPACES, type ColorRamp, type RampInterp, type RampSpace, type RampStop, type Rgba8 } from "./color-ramp.ts";
 // 0.9.8（2026-12-16，Claude Opus 5.5；三维 UI 预制件工单第 5 刀）：改一个值的零件的统一写法 value-control——挂上、更新、交值带「手还没松 / 定了」、收掉。色轮、曲线编辑器、色带编辑器照它改了。
-export type { ValueControl, ValueControlOpts } from "./value-control.ts";
+// 0.9.10（2026-12-17，Claude Opus 5.5；三维输入模块施工单第 30 刀）：零件声明自己要的键（ValueControl.keyboard）；宿主写 keyboard: "host" = 键由宿主送，零件自己不听。
+export type { ControlKeyEvent, ControlKeys, ValueControl, ValueControlOpts } from "./value-control.ts";

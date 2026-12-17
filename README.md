@@ -183,4 +183,5 @@ interface ValueControl<Value> { readonly el: HTMLElement; update(value: Value): 
 - `emit(值, true)` = 手还没松（按住拖的每一下）；`emit(值, false)` = 定了。交过 true 的，松手（含被系统打断）一定再交一次 false；点钮、敲键、选一项只交一次 false。「一帧最多交一次」「一次拖动并成一步撤销」归宿主。
 - `update(值)` 不重建、不往外交值；和现在画着的一样 = 什么都不动。拖到一半宿主取消了 = 松手的那次 false 之后再 `update` 一次。
 - 点着哪个点这类界面自己的状态不在值里，零件留着。
+- **键盘（0.9.10 起）**：挂上之后的 `keyboard = { keys, key(e) }` = 这个零件要哪些键、收到一下做什么（`e = { kind: "down" | "up", key, shift }`）。宿主挂的时候写 `keyboard: "host"` = 键由宿主送：零件不在元素上听键盘、不要浏览器的焦点。宿主答应两件：按着 Ctrl / ⌘ / Alt 的不送；送过 down 的一定再送一次 up（键被收走、窗口失焦也补）。不写 = 和以前一样，零件自己听。色轮、曲线、色带、`select-tree` 都有；`select-tree` 这时走到的那一行带类 `.wbe-tree-select-at`，样子归宿主，不要回车和空格。打字的框不在里面。
 - **从 0.9.7 升上来要改的**：`mountColorWheel(el, { getColor, onPick })` → `mountColorWheel({ value, emit })`，自己 `append(el)`；`setColor` → `update`、`unmount` → `dispose`。`makeCurveEditor({ curve, onInput, onCommit })` → `mountCurveEditor({ value, emit })`，`setCurve` → `update`，色带同样；宿主的数据不再被原地改，`redraw` 没有了。

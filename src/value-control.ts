@@ -11,6 +11,8 @@
 //   · 外面的值变了 = update(值)：不重建 el，不往外交值。和现在画着的一样 = 什么都不动（所以宿主把刚收到的值原样灌回来是安全的）。
 //     手还按着的时候来的值，由零件自己定什么时候照它画（写在各自的文件头）。宿主不认某一次拖动（拖到一半取消了）= 松手的那次 false 之后再 update 一次。
 //   · 点着哪个点、展开着哪个这类界面自己的状态不在值里，零件留着；宿主要知道的，零件另外开口（selected / onSelect）。
+//   · 键盘（0.9.10 起）：零件在 keyboard 里声明自己要哪些键、收到一下做什么。宿主写了 keyboard: "host" = 键由宿主送（照它自己的规矩定这一下归谁），零件不在元素上听键盘、不要浏览器的焦点；
+//     没写 = 和以前一样，零件自己在元素上听。打字的框不在里面：框里的键照旧是浏览器和框自己的。
 //   · 收掉 = dispose()：监听、计时器、开着的弹层都收干净，el 从页面上拿走；之后不再交值（收掉时手还按着 = 那一次 false 由宿主自己补）。
 
 /** 挂一个零件时宿主给的：现在的值、改了往哪交。各个零件的参数在这上面加自己的。 */
@@ -19,11 +21,22 @@ export interface ValueControlOpts<Value> {
   readonly value: Value;
   /** 人改了值。changing = 手还没松；交过 true 的一定再交一次 false。 */
   emit(value: Value, changing: boolean): void;
+  /** "host" = 键由宿主从 ValueControl.keyboard 送进来，零件自己不听键盘、不要焦点。没写 = 零件自己听。 */
+  readonly keyboard?: "host";
+}
+/** 宿主送给零件的一下键。key = KeyboardEvent.key 的写法。按着 Ctrl / ⌘ / Alt 的不送。 */
+export interface ControlKeyEvent { readonly kind: "down" | "up"; readonly key: string; readonly shift: boolean }
+/** 一个零件要的键。送过 down 的一定再送一次 up（键被宿主收走了、窗口失焦也补）；按着不放 = down 连着来。 */
+export interface ControlKeys {
+  readonly keys: readonly string[];
+  key(e: ControlKeyEvent): void;
 }
 /** 挂上之后交回的。 */
 export interface ValueControl<Value> {
   readonly el: HTMLElement;
   /** 外面的值变了：照它画，不重建 el，不往外交值。 */
   update(value: Value): void;
+  /** 要哪些键；没有 = 不要键。 */
+  readonly keyboard?: ControlKeys;
   dispose(): void;
 }

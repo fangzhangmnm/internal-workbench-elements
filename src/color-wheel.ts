@@ -18,7 +18,7 @@ import { hsvToHex, hexToHsv, normalizeHex, sameHex } from "./color-model.ts";
 import { attachDragValue, type DragValueHandle } from "./drag-value.ts";
 import { attachInputSense, type InputSenseHandle } from "./input-sense.ts";
 import type { ColorNameHit } from "./color-names.ts";
-import type { ValueControl, ValueControlOpts } from "./value-control.ts";
+import type { ControlKeys, ValueControl, ValueControlOpts } from "./value-control.ts";
 
 /** 色轮上给人看的字（纯文字，库里不带默认的）。pick 只在给了 onPickRequest 时用。 */
 export interface ColorWheelText { svPad: string; hue: string; hex: string; pick?: string }
@@ -40,6 +40,7 @@ export interface ColorWheelOpts extends ValueControlOpts<string> {
 export function mountColorWheel(opts: ColorWheelOpts): ValueControl<string> {
   const hsv = hexToHsv(opts.value);
   let hexText = opts.value;
+  const hosted = opts.keyboard === "host";
   let lastEmitted: string | null = null;
 
   const el = document.createElement("div");
@@ -47,7 +48,7 @@ export function mountColorWheel(opts: ColorWheelOpts): ValueControl<string> {
   const pad = document.createElement("canvas");
   pad.className = "wbe-cw-pad"; pad.width = 240; pad.height = 180; pad.setAttribute("aria-label", opts.text.svPad);
   const hue = document.createElement("div");
-  hue.className = "wbe-cw-hue"; hue.tabIndex = 0;
+  hue.className = "wbe-cw-hue"; if (!hosted) hue.tabIndex = 0;
   hue.setAttribute("role", "slider"); hue.setAttribute("aria-label", opts.text.hue); hue.setAttribute("aria-valuemin", "0"); hue.setAttribute("aria-valuemax", "360");
   const thumb = document.createElement("div"); thumb.className = "wbe-cw-thumb"; hue.appendChild(thumb);
   const row = document.createElement("div"); row.className = "wbe-cw-row";
@@ -146,14 +147,18 @@ export function mountColorWheel(opts: ColorWheelOpts): ValueControl<string> {
     });
   }
 
-  const onHueKey = (e: KeyboardEvent): void => {
-    const d = e.key === "ArrowLeft" || e.key === "ArrowDown" ? -1
-      : e.key === "ArrowRight" || e.key === "ArrowUp" ? 1 : 0;
-    if (!d) return;
-    hsv.h = Math.max(0, Math.min(360, hsv.h + d * (e.shiftKey ? 10 : 1)));
+  const hueKey = (key: string, shift: boolean): boolean => {
+    const d = key === "ArrowLeft" || key === "ArrowDown" ? -1 : key === "ArrowRight" || key === "ArrowUp" ? 1 : 0;
+    if (!d) return false;
+    hsv.h = Math.max(0, Math.min(360, hsv.h + d * (shift ? 10 : 1)));
     commit();
-    e.preventDefault();
+    return true;
   };
+  const onHueKey = (e: KeyboardEvent): void => { if (hueKey(e.key, e.shiftKey)) e.preventDefault(); };
+  // 键由宿主送时：方向键只在最后按的是色相条时动它（和它自己拿着焦点时一样）
+  let onHue = false;
+  const onPart = (e: PointerEvent): void => { onHue = e.target === hue || e.target === thumb; };
+  const keyboard: ControlKeys = { keys: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"], key: (e) => { if (e.kind === "down" && onHue) hueKey(e.key, e.shift); } };
   const onHexKey = (e: KeyboardEvent): void => {
     if (e.key === "Enter") {
       e.preventDefault();
@@ -169,7 +174,7 @@ export function mountColorWheel(opts: ColorWheelOpts): ValueControl<string> {
   };
   const onHexBlur = (): void => { input.value = hexText; };
   const onHexDblClick = (): void => { input.select(); };
-  hue.addEventListener("keydown", onHueKey);
+  if (hosted) el.addEventListener("pointerdown", onPart, true); else hue.addEventListener("keydown", onHueKey);
   input.addEventListener("keydown", onHexKey);
   input.addEventListener("blur", onHexBlur);
   input.addEventListener("dblclick", onHexDblClick);
@@ -178,7 +183,7 @@ export function mountColorWheel(opts: ColorWheelOpts): ValueControl<string> {
   draw();
 
   return {
-    el,
+    el, keyboard,
     update(next: string) {
       hexText = next;
       if (sameHex(next, lastEmitted)) { showText(); return; }   // 刚吐出去的回灌：不动色相
@@ -190,7 +195,7 @@ export function mountColorWheel(opts: ColorWheelOpts): ValueControl<string> {
     dispose() {
       for (const d of drags) d.dispose();
       sense?.dispose();
-      hue.removeEventListener("keydown", onHueKey);
+      el.removeEventListener("pointerdown", onPart, true); hue.removeEventListener("keydown", onHueKey);
       input.removeEventListener("keydown", onHexKey);
       input.removeEventListener("blur", onHexBlur);
       input.removeEventListener("dblclick", onHexDblClick);

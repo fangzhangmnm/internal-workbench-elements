@@ -136,6 +136,19 @@ export declare function configureFloatingWindows(c: FloatingWindowsConfig): void
 
 export declare function configureFloors(f: Partial<HostFloors>): void;
 
+/** 宿主送给零件的一下键。key = KeyboardEvent.key 的写法。按着 Ctrl / ⌘ / Alt 的不送。 */
+export declare interface ControlKeyEvent {
+    readonly kind: "down" | "up";
+    readonly key: string;
+    readonly shift: boolean;
+}
+
+/** 一个零件要的键。送过 down 的一定再送一次 up（键被宿主收走了、窗口失焦也补）；按着不放 = down 连着来。 */
+export declare interface ControlKeys {
+    readonly keys: readonly string[];
+    key(e: ControlKeyEvent): void;
+}
+
 /** 照一份色表建全部问法。data 不给 / 是空的 = 没有色表（色温、hex 照常认）。 */
 export declare function createColorNames(data?: ColorWords | null): ColorNames;
 
@@ -1088,6 +1101,8 @@ export declare interface ValueControl<Value> {
     readonly el: HTMLElement;
     /** 外面的值变了：照它画，不重建 el，不往外交值。 */
     update(value: Value): void;
+    /** 要哪些键；没有 = 不要键。 */
+    readonly keyboard?: ControlKeys;
     dispose(): void;
 }
 
@@ -1097,6 +1112,8 @@ export declare interface ValueControlOpts<Value> {
     readonly value: Value;
     /** 人改了值。changing = 手还没松；交过 true 的一定再交一次 false。 */
     emit(value: Value, changing: boolean): void;
+    /** "host" = 键由宿主从 ValueControl.keyboard 送进来，零件自己不听键盘、不要焦点。没写 = 零件自己听。 */
+    readonly keyboard?: "host";
 }
 
 /** 在根上挂一次：点某一行的小标记 = 这一行下面展开那一段（同一行别的段收起），再点收。回一个解绑。 */
